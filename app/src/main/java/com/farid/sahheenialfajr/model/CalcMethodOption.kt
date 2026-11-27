@@ -1,11 +1,12 @@
 package com.farid.sahheenialfajr.model
 
 import com.batoulapps.adhan.CalculationMethod
+import com.batoulapps.adhan.CalculationParameters
 
 enum class CalcMethodOption(
     val key: String,
     val arabicName: String,
-    val adhanMethod: CalculationMethod
+    private val adhanMethod: CalculationMethod?
 ) {
     EGYPTIAN(
         "egyptian",
@@ -55,13 +56,21 @@ enum class CalcMethodOption(
     TURKEY(
         "turkey",
         "رئاسة الشؤون الدينية التركية (ديانت)",
-        CalculationMethod.TURKEY
+        null
     ),
     MOON_SIGHTING_COMMITTEE(
         "moon_sighting",
         "لجنة رؤية الهلال العالمية",
         CalculationMethod.MOON_SIGHTING_COMMITTEE
     );
+
+    fun buildParameters(): CalculationParameters {
+        return adhanMethod?.parameters
+            ?: CalculationMethod.MUSLIM_WORLD_LEAGUE.parameters.apply {
+                fajrAngle = 18.0
+                ishaAngle = 17.0
+            }
+    }
 
     companion object {
         fun fromKey(key: String?): CalcMethodOption =

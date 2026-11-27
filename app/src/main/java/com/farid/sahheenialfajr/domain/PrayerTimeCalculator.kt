@@ -32,7 +32,7 @@ object PrayerTimeCalculator {
             cal.get(Calendar.MONTH) + 1,
             cal.get(Calendar.DAY_OF_MONTH)
         )
-        val params = methodOption.adhanMethod.parameters.apply {
+        val params = methodOption.buildParameters().apply {
             madhab = if (useHanafiAsr) Madhab.HANAFI else Madhab.SHAFI
             adjustments.fajr = manualAdjustments[PrayerType.FAJR] ?: 0
             adjustments.dhuhr = manualAdjustments[PrayerType.DHUHR] ?: 0
