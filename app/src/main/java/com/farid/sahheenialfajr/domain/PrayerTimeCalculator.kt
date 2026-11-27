@@ -41,12 +41,13 @@ object PrayerTimeCalculator {
             adjustments.isha = manualAdjustments[PrayerType.ISHA] ?: 0
         }
         val prayerTimes = PrayerTimes(Coordinates(latitude, longitude), dateComponents, params)
+        fun normalizeMillis(rawMillis: Long): Long = (rawMillis / 1_000L) * 1_000L
         val map = linkedMapOf(
-            PrayerType.FAJR to prayerTimes.fajr.time,
-            PrayerType.DHUHR to prayerTimes.dhuhr.time,
-            PrayerType.ASR to prayerTimes.asr.time,
-            PrayerType.MAGHRIB to prayerTimes.maghrib.time,
-            PrayerType.ISHA to prayerTimes.isha.time
+            PrayerType.FAJR to normalizeMillis(prayerTimes.fajr.time),
+            PrayerType.DHUHR to normalizeMillis(prayerTimes.dhuhr.time),
+            PrayerType.ASR to normalizeMillis(prayerTimes.asr.time),
+            PrayerType.MAGHRIB to normalizeMillis(prayerTimes.maghrib.time),
+            PrayerType.ISHA to normalizeMillis(prayerTimes.isha.time)
         )
         return DailyPrayerSchedule(map)
     }
