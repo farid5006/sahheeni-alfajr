@@ -1,0 +1,223 @@
+package com.farid.sahheenialfajr.alarm
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import com.farid.sahheenialfajr.data.AppPreferences
+import com.farid.sahheenialfajr.domain.PrayerTimeCalculator
+import com.farid.sahheenialfajr.model.PrayerType
+import com.farid.sahheenialfajr.ui.MainActivity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class NextAlarmSummary(
+    val label: String,
+    val triggerMillis: Long,
+    val formattedTime: String
+)
+
+object AlarmScheduler {
+
+    private const val CUSTOM_ALARM_REQUEST_CODE = 201
+    private const val SNOOZE_REQUEST_CODE = 301
+    private const val TEST_ALARM_REQUEST_CODE = 401
+
+    const val EXTRA_ALARM_LABEL = "extra_alarm_label"
+    const val EXTRA_PRAYER_KEY = "extra_prayer_key"
+    const val EXTRA_IS_CUSTOM = "extra_is_custom"
+    const val EXTRA_IS_SNOOZE = "extra_is_snooze"
+    const val EXTRA_IS_TEST = "extra_is_test"
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return alarmManager.canScheduleExactAlarms()
+    }
+
+    fun scheduleAllEnabled(context: Context) {
+        val prefs = AppPreferences(context)
+        for (prayer in PrayerType.entries) {
+            val config = prefs.getPrayerAlarmConfig(prayer)
+            if (config.enabled) {
+                schedulePrayerAlarm(context, prayer)
+            } else {
+                cancelPrayerAlarm(context, prayer)
+            }
+        }
+        val customConfig = prefs.getCustomAlarmConfig()
+        if (customConfig.enabled) {
+            scheduleCustomAlarm(context)
+        } else {
+            cancelCustomAlarm(context)
+        }
+    }
+
+    fun schedulePrayerAlarm(context: Context, prayer: PrayerType): Long? {
+        val prefs = AppPreferences(context)
+        val config = prefs.getPrayerAlarmConfig(prayer)
+        if (!config.enabled) {
+            cancelPrayerAlarm(context, prayer)
+            return null
+        }
+
+        val triggerMillis = PrayerTimeCalculator.computeNextAlarmTimeMillis(
+            config = config,
+            nowMillis = System.currentTimeMillis(),
+            latitude = prefs.latitude,
+            longitude = prefs.longitude,
+            methodOption = prefs.calcMethod,
+            useHanafiAsr = prefs.useHanafiAsr,
+            manualAdjustments = prefs.getAllManualAdjustments()
+        )
+
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra(EXTRA_ALARM_LABEL, "منبه صلاة ${prayer.arabicName}")
+            putExtra(EXTRA_PRAYER_KEY, prayer.key)
+            putExtra(EXTRA_IS_CUSTOM, false)
+            putExtra(EXTRA_IS_SNOOZE, false)
+            putExtra(EXTRA_IS_TEST, false)
+        }
+        setAlarmClockInternal(context, prayer.requestCode, triggerMillis, intent)
+        return triggerMillis
+    }
+
+    fun cancelPrayerAlarm(context: Context, prayer: PrayerType) {
+        cancelByRequestCode(context, prayer.requestCode)
+    }
+
+    fun scheduleCustomAlarm(context: Context): Long? {
+        val prefs = AppPreferences(context)
+        val config = prefs.getCustomAlarmConfig()
+        if (!config.enabled) {
+            cancelCustomAlarm(context)
+            return null
+        }
+        val triggerMillis = PrayerTimeCalculator.computeNextCustomAlarmMillis(
+            hour = config.hour,
+            minute = config.minute,
+            nowMillis = System.currentTimeMillis()
+        )
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra(EXTRA_ALARM_LABEL, config.label)
+            putExtra(EXTRA_IS_CUSTOM, true)
+            putExtra(EXTRA_IS_SNOOZE, false)
+            putExtra(EXTRA_IS_TEST, false)
+        }
+        setAlarmClockInternal(context, CUSTOM_ALARM_REQUEST_CODE, triggerMillis, intent)
+        return triggerMillis
+    }
+
+    fun cancelCustomAlarm(context: Context) {
+        cancelByRequestCode(context, CUSTOM_ALARM_REQUEST_CODE)
+    }
+
+    fun scheduleSnooze(context: Context, label: String, prayerKey: String?, snoozeMinutes: Int) {
+        val triggerMillis = System.currentTimeMillis() + snoozeMinutes * 60_000L
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra(EXTRA_ALARM_LABEL, "$label (غفوة)")
+            putExtra(EXTRA_PRAYER_KEY, prayerKey)
+            putExtra(EXTRA_IS_SNOOZE, true)
+            putExtra(EXTRA_IS_TEST, false)
+        }
+        setAlarmClockInternal(context, SNOOZE_REQUEST_CODE, triggerMillis, intent)
+    }
+
+    fun scheduleTestAlarm(context: Context, delaySeconds: Int = 5) {
+        val triggerMillis = System.currentTimeMillis() + delaySeconds * 1_000L
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra(EXTRA_ALARM_LABEL, "منبه تجريبي — صلاة الفجر")
+            putExtra(EXTRA_IS_SNOOZE, false)
+            putExtra(EXTRA_IS_TEST, true)
+        }
+        setAlarmClockInternal(context, TEST_ALARM_REQUEST_CODE, triggerMillis, intent)
+    }
+
+    fun getNextScheduledSummary(context: Context): NextAlarmSummary? {
+        val prefs = AppPreferences(context)
+        val now = System.currentTimeMillis()
+        val candidates = mutableListOf<Pair<String, Long>>()
+
+        for (prayer in PrayerType.entries) {
+            val config = prefs.getPrayerAlarmConfig(prayer)
+            if (config.enabled) {
+                val trigger = PrayerTimeCalculator.computeNextAlarmTimeMillis(
+                    config = config,
+                    nowMillis = now,
+                    latitude = prefs.latitude,
+                    longitude = prefs.longitude,
+                    methodOption = prefs.calcMethod,
+                    useHanafiAsr = prefs.useHanafiAsr,
+                    manualAdjustments = prefs.getAllManualAdjustments()
+                )
+                candidates.add("صلاة ${prayer.arabicName}" to trigger)
+            }
+        }
+
+        val custom = prefs.getCustomAlarmConfig()
+        if (custom.enabled) {
+            val trigger = PrayerTimeCalculator.computeNextCustomAlarmMillis(
+                hour = custom.hour,
+                minute = custom.minute,
+                nowMillis = now
+            )
+            candidates.add("المنبه الحر" to trigger)
+        }
+
+        val earliest = candidates.minByOrNull { it.second } ?: return null
+        val fmt = SimpleDateFormat("hh:mm a", Locale("ar"))
+        return NextAlarmSummary(
+            label = earliest.first,
+            triggerMillis = earliest.second,
+            formattedTime = fmt.format(Date(earliest.second))
+        )
+    }
+
+    private fun setAlarmClockInternal(
+        context: Context,
+        requestCode: Int,
+        triggerMillis: Long,
+        receiverIntent: Intent
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val operation = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            receiverIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val showIntent = PendingIntent.getActivity(
+            context,
+            requestCode + 1000,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            val info = AlarmManager.AlarmClockInfo(triggerMillis, showIntent)
+            alarmManager.setAlarmClock(info, operation)
+        } catch (_: SecurityException) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, operation)
+            } else {
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerMillis, operation)
+            }
+        }
+    }
+
+    private fun cancelByRequestCode(context: Context, requestCode: Int) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, AlarmReceiver::class.java)
+        val pending = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pending != null) {
+            alarmManager.cancel(pending)
+            pending.cancel()
+        }
+    }
+}

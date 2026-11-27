@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">صحيني الفجر</string>
+    <string name="app_subtitle">منبه الصلوات والقيام بتحدي حسابي ميسر</string>
+
+    <!-- Main Screen -->
+    <string name="next_alarm_title">المنبه القادم</string>
+    <string name="next_alarm_none">لا توجد منبهات مفعلة حالياً</string>
+    <string name="btn_test_alarm">تجربة المنبه الآن</string>
+    <string name="btn_update_location">تحديث الموقع</string>
+    <string name="btn_permissions">الأذونات</string>
+    <string name="btn_settings">الإعدادات</string>
+    <string name="permissions_warning_banner">بعض الأذونات الأساسية غير مفعلة، وقد تمنع رنين المنبه على شاشة القفل. اضغط هنا لضبطها.</string>
+    <string name="section_prayers">منبهات الصلوات الخمس</string>
+    <string name="section_custom_alarm">منبه حر لوقت ثابت</string>
+    <string name="custom_alarm_title">منبه القيلولة أو الوقت الثابت</string>
+    <string name="btn_edit_timing">تعديل التوقيت</string>
+    <string name="btn_pick_time">اختيار الساعة</string>
+    <string name="adhan_time_label">وقت الأذان: %1$s</string>
+    <string name="alarm_time_label">موعد الرنين: %1$s (%2$s)</string>
+    <string name="alarm_disabled_label">المنبه متوقف حالياً</string>
+    <string name="offset_before">قبل الأذان بـ %1$d دقيقة</string>
+    <string name="offset_exact">عند الأذان تماماً</string>
+    <string name="offset_after">بعد الأذان بـ %1$d دقيقة</string>
+    <string name="location_not_set">لم يُحدد الموقع بعد (القاهرة افتراضياً)</string>
+    <string name="location_updating">جارٍ تحديد موقعك الحالي…</string>
+    <string name="location_updated">تم تحديث الموقع إلى %1$s</string>
+    <string name="location_failed">تعذر تحديد الموقع عبر GPS، يمكنك اختيار المدينة يدوياً.</string>
+    <string name="test_alarm_scheduled">سيبدأ المنبه التجريبي خلال ٥ ثوانٍ…</string>
+    <string name="choose_city_manual">اختيار المدينة يدوياً</string>
+    <string name="prayer_switch_cd">تفعيل أو إيقاف منبه %1$s</string>
+    <string name="custom_switch_cd">تفعيل أو إيقاف المنبه الحر</string>
+
+    <!-- Offset Dialog -->
+    <string name="dialog_offset_title">ضبط توقيت منبه %1$s</string>
+    <string name="radio_before_adhan">قبل الأذان</string>
+    <string name="radio_at_adhan">عند الأذان تماماً</string>
+    <string name="radio_after_adhan">بعد الأذان (قبل الإقامة)</string>
+    <string name="minutes_hint">عدد الدقائق (من 1 إلى 120)</string>
+    <string name="btn_save">حفظ</string>
+    <string name="btn_cancel">إلغاء</string>
+
+    <!-- Challenge Screen -->
+    <string name="challenge_default_title">منبه صلاة الفجر</string>
+    <string name="challenge_progress">المسألة %1$d من %2$d</string>
+    <string name="btn_duck_and_read">تهدئة الصوت وقراءة المسألة</string>
+    <string name="duck_active_notice">تم خفض صوت المنبه مؤقتاً لمدة %1$d ثانية لتتمكن من السماع والتركيز.</string>
+    <string name="challenge_hint">اختر الإجابة الصحيحة من الاختيارات الأربعة لإيقاف المنبه:</string>
+    <string name="option_cd">الخيار %1$s: %2$d</string>
+    <string name="wrong_answer_feedback">إجابة غير صحيحة، المنبه مستمر. حاول في هذه المسألة الجديدة:</string>
+    <string name="correct_answer_next">أحسنت! ننتقل إلى المسألة التالية.</string>
+    <string name="decision_title">أحسنت! استيقظت بنجاح</string>
+    <string name="decision_subtitle">تقبّل الله طاعتك وبارك لك في وقتك. ماذا تريد أن تفعل الآن؟</string>
+    <string name="btn_dismiss_alarm">إيقاف المنبه نهائياً</string>
+    <string name="btn_snooze_alarm">غفوة (%1$d دقائق)</string>
+    <string name="back_blocked_notice">لا يمكن الخروج قبل حل المسألة الحسابية.</string>
+
+    <!-- Foreground Notification -->
+    <string name="alarm_channel_name">تنبيهات الصلوات والمنبهات</string>
+    <string name="alarm_channel_desc">قناة مخصصة لتنبيهات مواقيت الصلاة والمنبه الحر فوق شاشة القفل.</string>
+    <string name="alarm_notif_text">اضغط لفتح شاشة حل المسألة وإيقاف المنبه.</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">إعدادات صحيني الفجر</string>
+    <string name="settings_section_location">الموقع الجغرافي</string>
+    <string name="settings_section_prayer">حساب مواقيت الصلاة</string>
+    <string name="settings_section_challenge">تحدي الاستيقاظ والغفوة</string>
+    <string name="settings_section_sound">الصوت والاهتزاز</string>
+    <string name="btn_gps_update">تحديث الموقع تلقائياً (GPS)</string>
+    <string name="btn_pick_city">اختيار مدينة من القائمة</string>
+    <string name="label_calc_method">طريقة الحساب:</string>
+    <string name="btn_change_calc_method">تغيير طريقة الحساب</string>
+    <string name="label_madhab">مذهب العصر:</string>
+    <string name="btn_change_madhab">تغيير مذهب العصر</string>
+    <string name="madhab_shafi">الجمهور (الشافعي والمالكي والحنبلي)</string>
+    <string name="madhab_hanafi">الحنفي</string>
+    <string name="btn_manual_adjustments">تعديل الدقائق يدوياً لمطابقة المسجد</string>
+    <string name="label_difficulty">مستوى صعوبة المسائل:</string>
+    <string name="btn_change_difficulty">تغيير الصعوبة</string>
+    <string name="difficulty_easy">سهل (جمع وطرح بسيط)</string>
+    <string name="difficulty_medium">متوسط (جمع وطرح وضرب خفيف)</string>
+    <string name="difficulty_hard">صعب (عمليات متعددة)</string>
+    <string name="label_problem_count">عدد المسائل عند الاستيقاظ:</string>
+    <string name="problem_count_hint">الافتراضي مسألة واحدة للبساطة، ويُوصى بـ 3 مسائل لمن نومه ثقيل لكسر خمول النوم.</string>
+    <string name="btn_change_problem_count">تغيير عدد المسائل</string>
+    <string name="label_snooze_duration">مدة الغفوة:</string>
+    <string name="btn_change_snooze">تغيير مدة الغفوة</string>
+    <string name="label_ringtone">نغمة التنبيه:</string>
+    <string name="ringtone_default">نغمة التنبيه الافتراضية للجهاز</string>
+    <string name="btn_pick_ringtone">اختيار نغمة من الجهاز</string>
+    <string name="btn_reset_ringtone">إعادة النغمة الافتراضية</string>
+    <string name="switch_vibration">تفعيل الاهتزاز مع الرنين</string>
+
+    <!-- Permissions Screen -->
+    <string name="permissions_title">فحص أذونات الهاتف</string>
+    <string name="permissions_intro">لضمان عدم توقف المنبه أو صمته على هواتف بيكسل وأندرويد الحديثة، تأكد من تفعيل الأذونات التالية:</string>
+    <string name="perm_notifications_title">إذن الإشعارات</string>
+    <string name="perm_notifications_desc">مطلوب لعرض إشعار المنبه وتشغيل شاشة التحدي.</string>
+    <string name="perm_exact_alarm_title">جدولة المنبهات الدقيقة</string>
+    <string name="perm_exact_alarm_desc">يضمن دقة الرنين في الدقيقة المحددة تماماً دون تأخير النظام.</string>
+    <string name="perm_battery_title">استثناء تحسين البطارية</string>
+    <string name="perm_battery_desc">يمنع النظام من إيقاف خدمة المنبه أثناء السكون العميق ليلاً.</string>
+    <string name="perm_fullscreen_title">الظهور على شاشة القفل</string>
+    <string name="perm_fullscreen_desc">يتيح فتح شاشة المسألة مباشرة فوق قفل الشاشة فور الرنين.</string>
+    <string name="perm_location_title">الموقع الجغرافي</string>
+    <string name="perm_location_desc">يُستخدم لتحديث مدينتك وضبط مواقيت الصلاة تلقائياً.</string>
+    <string name="status_granted">مُفعّل</string>
+    <string name="status_missing">غير مُفعّل</string>
+    <string name="btn_open_setting">فتح الإعداد</string>
+</resources>

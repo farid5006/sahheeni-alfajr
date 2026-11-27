@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_primary">#8FB8FF</color>
+    <color name="brand_on_primary">#0A1A36</color>
+    <color name="brand_primary_container">#1E355E</color>
+    <color name="brand_on_primary_container">#E6EEFF</color>
+
+    <color name="brand_secondary">#E6B24C</color>
+    <color name="brand_on_secondary">#241700</color>
+    <color name="brand_secondary_container">#473308</color>
+    <color name="brand_on_secondary_container">#FCEFD5</color>
+
+    <color name="surface_background">#0D1524</color>
+    <color name="surface_card">#162238</color>
+    <color name="surface_variant">#1F2E49</color>
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_secondary">#CBD5E1</color>
+    <color name="outline_subtle">#334155</color>
+
+    <color name="status_success">#6EE7A0</color>
+    <color name="status_success_bg">#133322</color>
+    <color name="status_warning">#FCD34D</color>
+    <color name="status_warning_bg">#362608</color>
+    <color name="status_error">#FCA5A5</color>
+    <color name="status_error_bg">#3B1416</color>
+
+    <color name="alarm_bg">#070D19</color>
+    <color name="alarm_card_bg">#131F36</color>
+    <color name="alarm_text_primary">#FFFFFF</color>
+    <color name="alarm_text_secondary">#CBD5E1</color>
+    <color name="alarm_accent">#F2B84B</color>
+    <color name="alarm_on_accent">#161B22</color>
+    <color name="alarm_option_bg">#1B2D4D</color>
+    <color name="alarm_option_stroke">#6D96D6</color>
+</resources>
