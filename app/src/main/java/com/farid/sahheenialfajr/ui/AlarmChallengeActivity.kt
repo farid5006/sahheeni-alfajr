@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.os.Build
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
@@ -63,6 +64,13 @@ class AlarmChallengeActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readIntentExtras(intent)
+        challengeSolved = false
+        solvedCount = 0
+        totalProblems = prefs.problemCount
+        binding.layoutDecisionStage.visibility = View.GONE
+        binding.layoutChallengeStage.visibility = View.VISIBLE
+        binding.tvChallengeFeedback.text = ""
+        loadNextProblem(announceQuestion = false)
     }
 
     private fun configureLockScreenBehavior() {
@@ -105,11 +113,7 @@ class AlarmChallengeActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnDuckAndRead.setOnClickListener {
-            AlarmForegroundService.sendCommand(this, AlarmForegroundService.ACTION_DUCK_AUDIO)
-            val duckSeconds = prefs.duckDurationSeconds
-            val notice = getString(R.string.duck_active_notice, duckSeconds)
-            binding.tvChallengeFeedback.text = notice
-            speakAndAnnounce("${currentProblem.spokenArabicQuestion}")
+            triggerDuckAndRead()
         }
 
         val optionNames = listOf("الأول", "الثاني", "الثالث", "الرابع")
@@ -208,6 +212,27 @@ class AlarmChallengeActivity : AppCompatActivity() {
         val announcement = "${getString(R.string.decision_title)}. ${getString(R.string.decision_subtitle)}"
         binding.btnDismissAlarm.requestFocus()
         speakAndAnnounce(announcement)
+    }
+
+    private fun triggerDuckAndRead() {
+        AlarmForegroundService.sendCommand(this, AlarmForegroundService.ACTION_DUCK_AUDIO)
+        val duckSeconds = prefs.duckDurationSeconds
+        val notice = getString(R.string.duck_active_notice, duckSeconds)
+        binding.tvChallengeFeedback.text = notice
+        speakAndAnnounce(currentProblem.spokenArabicQuestion)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!challengeSolved &&
+            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+                event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                triggerDuckAndRead()
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun speakAndAnnounce(message: String) {
