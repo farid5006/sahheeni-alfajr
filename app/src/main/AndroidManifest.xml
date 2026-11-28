@@ -35,8 +35,9 @@
             android:name=".ui.AlarmChallengeActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleInstance"
             android:showOnLockScreen="true"
+            android:taskAffinity=""
             android:theme="@style/Theme.SahheeniAlFajr.Alarm"
             android:turnScreenOn="true" />
 

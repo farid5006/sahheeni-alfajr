@@ -30,6 +30,7 @@ class AlarmChallengeActivity : AppCompatActivity() {
 
     private var alarmLabel: String = "منبه صلاة الفجر"
     private var prayerKey: String? = null
+    private var requireMathChallenge: Boolean = true
     private var totalProblems: Int = 1
     private var solvedCount: Int = 0
     private var challengeSolved: Boolean = false
@@ -45,7 +46,6 @@ class AlarmChallengeActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = AppPreferences(this)
-        totalProblems = prefs.problemCount
         optionButtons = listOf(
             binding.btnOption1,
             binding.btnOption2,
@@ -53,24 +53,33 @@ class AlarmChallengeActivity : AppCompatActivity() {
             binding.btnOption4
         )
 
-        readIntentExtras(intent)
         initTts()
         setupListeners()
         blockBackWhileUnsolved()
-        loadNextProblem(announceQuestion = false)
+        applyAlarmIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        applyAlarmIntent(intent)
+    }
+
+    private fun applyAlarmIntent(intent: Intent?) {
         readIntentExtras(intent)
-        challengeSolved = false
-        solvedCount = 0
         totalProblems = prefs.problemCount
-        binding.layoutDecisionStage.visibility = View.GONE
-        binding.layoutChallengeStage.visibility = View.VISIBLE
+        solvedCount = 0
         binding.tvChallengeFeedback.text = ""
-        loadNextProblem(announceQuestion = false)
+
+        if (requireMathChallenge) {
+            challengeSolved = false
+            binding.tvChallengeProgress.visibility = View.VISIBLE
+            binding.layoutChallengeStage.visibility = View.VISIBLE
+            binding.layoutDecisionStage.visibility = View.GONE
+            loadNextProblem(announceQuestion = false)
+        } else {
+            showNormalAlarmDecisionStage()
+        }
     }
 
     private fun configureLockScreenBehavior() {
@@ -91,6 +100,7 @@ class AlarmChallengeActivity : AppCompatActivity() {
         alarmLabel = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL)
             ?: getString(R.string.challenge_default_title)
         prayerKey = intent?.getStringExtra(AlarmScheduler.EXTRA_PRAYER_KEY)
+        requireMathChallenge = intent?.getBooleanExtra(AlarmScheduler.EXTRA_REQUIRE_MATH, true) ?: true
         binding.tvAlarmTitle.text = alarmLabel
     }
 
@@ -127,19 +137,25 @@ class AlarmChallengeActivity : AppCompatActivity() {
 
         binding.btnDismissAlarm.setOnClickListener {
             AlarmForegroundService.sendCommand(this, AlarmForegroundService.ACTION_STOP)
-            finish()
+            finishAndRemoveTask()
         }
 
         binding.btnSnoozeAlarm.setOnClickListener {
             val snoozeMins = prefs.snoozeMinutes
-            AlarmScheduler.scheduleSnooze(this, alarmLabel, prayerKey, snoozeMins)
+            AlarmScheduler.scheduleSnooze(
+                context = this,
+                label = alarmLabel,
+                prayerKey = prayerKey,
+                snoozeMinutes = snoozeMins,
+                requireMathChallenge = requireMathChallenge
+            )
             AlarmForegroundService.sendCommand(this, AlarmForegroundService.ACTION_STOP)
             Toast.makeText(
                 this,
                 "تم تأجيل المنبه لغفوة مدتها $snoozeMins دقائق.",
                 Toast.LENGTH_LONG
             ).show()
-            finish()
+            finishAndRemoveTask()
         }
     }
 
@@ -207,6 +223,8 @@ class AlarmChallengeActivity : AppCompatActivity() {
 
         binding.layoutChallengeStage.visibility = View.GONE
         binding.layoutDecisionStage.visibility = View.VISIBLE
+        binding.tvDecisionTitle.text = getString(R.string.decision_title)
+        binding.tvDecisionSubtitle.text = getString(R.string.decision_subtitle)
         binding.btnSnoozeAlarm.text = getString(R.string.btn_snooze_alarm, prefs.snoozeMinutes)
 
         val announcement = "${getString(R.string.decision_title)}. ${getString(R.string.decision_subtitle)}"
@@ -214,18 +232,35 @@ class AlarmChallengeActivity : AppCompatActivity() {
         speakAndAnnounce(announcement)
     }
 
+    private fun showNormalAlarmDecisionStage() {
+        challengeSolved = true
+        binding.tvChallengeProgress.visibility = View.GONE
+        binding.layoutChallengeStage.visibility = View.GONE
+        binding.layoutDecisionStage.visibility = View.VISIBLE
+        binding.tvDecisionTitle.text = getString(R.string.normal_alarm_title)
+        binding.tvDecisionSubtitle.text = getString(R.string.normal_alarm_subtitle)
+        binding.btnSnoozeAlarm.text = getString(R.string.btn_snooze_alarm, prefs.snoozeMinutes)
+        binding.btnDismissAlarm.requestFocus()
+        binding.tvDecisionTitle.announceForAccessibility(
+            "$alarmLabel. ${getString(R.string.normal_alarm_subtitle)}"
+        )
+    }
+
     private fun triggerDuckAndRead() {
         AlarmForegroundService.sendCommand(this, AlarmForegroundService.ACTION_DUCK_AUDIO)
-        val duckSeconds = prefs.duckDurationSeconds
-        val notice = getString(R.string.duck_active_notice, duckSeconds)
-        binding.tvChallengeFeedback.text = notice
-        speakAndAnnounce(currentProblem.spokenArabicQuestion)
+        if (requireMathChallenge && !challengeSolved) {
+            val duckSeconds = prefs.duckDurationSeconds
+            val notice = getString(R.string.duck_active_notice, duckSeconds)
+            binding.tvChallengeFeedback.text = notice
+            speakAndAnnounce(currentProblem.spokenArabicQuestion)
+        } else {
+            speakAndAnnounce("$alarmLabel. ${getString(R.string.normal_alarm_subtitle)}")
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (!challengeSolved &&
-            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-                event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
         ) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 triggerDuckAndRead()

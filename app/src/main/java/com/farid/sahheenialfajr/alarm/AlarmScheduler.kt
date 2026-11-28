@@ -30,6 +30,7 @@ object AlarmScheduler {
     const val EXTRA_IS_CUSTOM = "extra_is_custom"
     const val EXTRA_IS_SNOOZE = "extra_is_snooze"
     const val EXTRA_IS_TEST = "extra_is_test"
+    const val EXTRA_REQUIRE_MATH = "extra_require_math"
 
     fun canScheduleExactAlarms(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -79,6 +80,7 @@ object AlarmScheduler {
             putExtra(EXTRA_IS_CUSTOM, false)
             putExtra(EXTRA_IS_SNOOZE, false)
             putExtra(EXTRA_IS_TEST, false)
+            putExtra(EXTRA_REQUIRE_MATH, true)
         }
         setAlarmClockInternal(context, prayer.requestCode, triggerMillis, intent)
         return triggerMillis
@@ -101,10 +103,11 @@ object AlarmScheduler {
             nowMillis = System.currentTimeMillis()
         )
         val intent = Intent(context, AlarmReceiver::class.java).apply {
-            putExtra(EXTRA_ALARM_LABEL, config.label)
+            putExtra(EXTRA_ALARM_LABEL, config.displayTitle("منبه حر"))
             putExtra(EXTRA_IS_CUSTOM, true)
             putExtra(EXTRA_IS_SNOOZE, false)
             putExtra(EXTRA_IS_TEST, false)
+            putExtra(EXTRA_REQUIRE_MATH, config.requireMathChallenge)
         }
         setAlarmClockInternal(context, CUSTOM_ALARM_REQUEST_CODE, triggerMillis, intent)
         return triggerMillis
@@ -114,13 +117,20 @@ object AlarmScheduler {
         cancelByRequestCode(context, CUSTOM_ALARM_REQUEST_CODE)
     }
 
-    fun scheduleSnooze(context: Context, label: String, prayerKey: String?, snoozeMinutes: Int) {
+    fun scheduleSnooze(
+        context: Context,
+        label: String,
+        prayerKey: String?,
+        snoozeMinutes: Int,
+        requireMathChallenge: Boolean = true
+    ) {
         val triggerMillis = System.currentTimeMillis() + snoozeMinutes * 60_000L
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             putExtra(EXTRA_ALARM_LABEL, "$label (غفوة)")
             putExtra(EXTRA_PRAYER_KEY, prayerKey)
             putExtra(EXTRA_IS_SNOOZE, true)
             putExtra(EXTRA_IS_TEST, false)
+            putExtra(EXTRA_REQUIRE_MATH, requireMathChallenge)
         }
         setAlarmClockInternal(context, SNOOZE_REQUEST_CODE, triggerMillis, intent)
     }
@@ -131,6 +141,7 @@ object AlarmScheduler {
             putExtra(EXTRA_ALARM_LABEL, "منبه تجريبي — صلاة الفجر")
             putExtra(EXTRA_IS_SNOOZE, false)
             putExtra(EXTRA_IS_TEST, true)
+            putExtra(EXTRA_REQUIRE_MATH, true)
         }
         setAlarmClockInternal(context, TEST_ALARM_REQUEST_CODE, triggerMillis, intent)
     }
@@ -163,7 +174,7 @@ object AlarmScheduler {
                 minute = custom.minute,
                 nowMillis = now
             )
-            candidates.add("المنبه الحر" to trigger)
+            candidates.add(custom.displayTitle("المنبه الحر") to trigger)
         }
 
         val earliest = candidates.minByOrNull { it.second } ?: return null

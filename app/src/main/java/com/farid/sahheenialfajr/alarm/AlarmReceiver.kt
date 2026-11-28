@@ -14,6 +14,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val isCustom = intent.getBooleanExtra(AlarmScheduler.EXTRA_IS_CUSTOM, false)
         val isSnooze = intent.getBooleanExtra(AlarmScheduler.EXTRA_IS_SNOOZE, false)
         val isTest = intent.getBooleanExtra(AlarmScheduler.EXTRA_IS_TEST, false)
+        val requireMath = intent.getBooleanExtra(AlarmScheduler.EXTRA_REQUIRE_MATH, true)
 
         val serviceIntent = Intent(context, AlarmForegroundService::class.java).apply {
             action = AlarmForegroundService.ACTION_START
@@ -21,6 +22,7 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(AlarmScheduler.EXTRA_PRAYER_KEY, prayerKey)
             putExtra(AlarmScheduler.EXTRA_IS_SNOOZE, isSnooze)
             putExtra(AlarmScheduler.EXTRA_IS_TEST, isTest)
+            putExtra(AlarmScheduler.EXTRA_REQUIRE_MATH, requireMath)
         }
         ContextCompat.startForegroundService(context, serviceIntent)
 

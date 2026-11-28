@@ -129,6 +129,10 @@ class MainActivity : AppCompatActivity() {
                 DateFormat.is24HourFormat(this)
             ).show()
         }
+
+        binding.btnEditCustomLabel.setOnClickListener {
+            showCustomLabelDialog()
+        }
     }
 
     private fun requestStartupPermissionsIfNeeded() {
@@ -274,10 +278,16 @@ class MainActivity : AppCompatActivity() {
             set(Calendar.MINUTE, config.minute)
         }
         val formatted = timeFormat.format(cal.time)
-        binding.tvCustomAlarmTime.text = if (config.enabled) {
-            "مفعل — الساعة $formatted"
+        val modeLabel = if (config.requireMathChallenge) {
+            getString(R.string.custom_mode_math)
         } else {
-            "متوقف — التوقيت المحفوظ: $formatted"
+            getString(R.string.custom_mode_normal)
+        }
+        binding.tvCustomAlarmTitle.text = config.displayTitle(getString(R.string.custom_alarm_title))
+        binding.tvCustomAlarmTime.text = if (config.enabled) {
+            "مفعل — الساعة $formatted ($modeLabel)"
+        } else {
+            "متوقف — التوقيت المحفوظ: $formatted ($modeLabel)"
         }
 
         binding.switchCustomAlarm.setOnCheckedChangeListener(null)
@@ -292,6 +302,37 @@ class MainActivity : AppCompatActivity() {
             renderCustomAlarmCard()
             renderNextAlarmSummary()
         }
+
+        binding.cbCustomRequireMath.setOnCheckedChangeListener(null)
+        binding.cbCustomRequireMath.isChecked = config.requireMathChallenge
+        binding.cbCustomRequireMath.setOnCheckedChangeListener { _, isChecked ->
+            prefs.setCustomAlarmRequireMath(isChecked)
+            if (prefs.getCustomAlarmConfig().enabled) {
+                AlarmScheduler.scheduleCustomAlarm(this)
+            }
+            renderCustomAlarmCard()
+            renderNextAlarmSummary()
+        }
+    }
+
+    private fun showCustomLabelDialog() {
+        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_custom_alarm_label, null)
+        val etLabel = dialogView.findViewById<EditText>(R.id.etCustomAlarmLabel)
+        etLabel.setText(prefs.getCustomAlarmConfig().label)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dialog_custom_label_title)
+            .setView(dialogView)
+            .setPositiveButton(R.string.btn_save) { _, _ ->
+                prefs.setCustomAlarmLabel(etLabel.text?.toString().orEmpty())
+                if (prefs.getCustomAlarmConfig().enabled) {
+                    AlarmScheduler.scheduleCustomAlarm(this)
+                }
+                renderCustomAlarmCard()
+                renderNextAlarmSummary()
+            }
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show()
     }
 
     private fun formatOffsetDescription(offsetMinutes: Int): String {

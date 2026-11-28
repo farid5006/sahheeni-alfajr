@@ -34,6 +34,7 @@ class AlarmForegroundService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var currentLabel: String = "منبه صلاة الفجر"
     private var currentPrayerKey: String? = null
+    private var currentRequireMath: Boolean = true
     private var isPausedForDecision: Boolean = false
 
     private val restoreAudioRunnable = Runnable {
@@ -60,6 +61,7 @@ class AlarmForegroundService : Service() {
                 currentLabel = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL)
                     ?: getString(R.string.challenge_default_title)
                 currentPrayerKey = intent?.getStringExtra(AlarmScheduler.EXTRA_PRAYER_KEY)
+                currentRequireMath = intent?.getBooleanExtra(AlarmScheduler.EXTRA_REQUIRE_MATH, true) ?: true
                 startAlarmPlayback()
             }
         }
@@ -73,11 +75,12 @@ class AlarmForegroundService : Service() {
         val challengeIntent = Intent(this, AlarmChallengeActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION
             )
             putExtra(AlarmScheduler.EXTRA_ALARM_LABEL, currentLabel)
             putExtra(AlarmScheduler.EXTRA_PRAYER_KEY, currentPrayerKey)
+            putExtra(AlarmScheduler.EXTRA_REQUIRE_MATH, currentRequireMath)
         }
 
         val fullScreenPendingIntent = PendingIntent.getActivity(

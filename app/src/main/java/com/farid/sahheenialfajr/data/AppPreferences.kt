@@ -107,8 +107,8 @@ class AppPreferences(context: Context) {
             enabled = prefs.getBoolean(KEY_CUSTOM_ENABLED, false),
             hour = prefs.getInt(KEY_CUSTOM_HOUR, 13).coerceIn(0, 23),
             minute = prefs.getInt(KEY_CUSTOM_MINUTE, 30).coerceIn(0, 59),
-            label = prefs.getString(KEY_CUSTOM_LABEL, "منبه القيلولة والوقت الثابت")
-                ?: "منبه القيلولة والوقت الثابت"
+            label = prefs.getString(KEY_CUSTOM_LABEL, "") ?: "",
+            requireMathChallenge = prefs.getBoolean(KEY_CUSTOM_REQUIRE_MATH, true)
         )
     }
 
@@ -121,6 +121,14 @@ class AppPreferences(context: Context) {
             .putInt(KEY_CUSTOM_HOUR, hour.coerceIn(0, 23))
             .putInt(KEY_CUSTOM_MINUTE, minute.coerceIn(0, 59))
             .apply()
+    }
+
+    fun setCustomAlarmLabel(label: String) {
+        prefs.edit().putString(KEY_CUSTOM_LABEL, label.trim()).apply()
+    }
+
+    fun setCustomAlarmRequireMath(requireMath: Boolean) {
+        prefs.edit().putBoolean(KEY_CUSTOM_REQUIRE_MATH, requireMath).apply()
     }
 
     fun saveLocation(
@@ -161,5 +169,6 @@ class AppPreferences(context: Context) {
         private const val KEY_CUSTOM_HOUR = "custom_alarm_hour"
         private const val KEY_CUSTOM_MINUTE = "custom_alarm_minute"
         private const val KEY_CUSTOM_LABEL = "custom_alarm_label"
+        private const val KEY_CUSTOM_REQUIRE_MATH = "custom_alarm_require_math"
     }
 }
