@@ -1,7 +1,11 @@
 package com.farid.sahheenialfajr.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -11,6 +15,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.farid.sahheenialfajr.R
 import com.farid.sahheenialfajr.alarm.AlarmForegroundService
 import com.farid.sahheenialfajr.alarm.AlarmScheduler
@@ -38,9 +43,18 @@ class AlarmChallengeActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady: Boolean = false
 
+    private val duckTriggeredReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == AlarmForegroundService.ACTION_DUCK_TRIGGERED) {
+                presentDuckFeedbackAndSpeak()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureLockScreenBehavior()
+        volumeControlStream = AudioManager.STREAM_ALARM
 
         binding = ActivityAlarmChallengeBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -57,6 +71,13 @@ class AlarmChallengeActivity : AppCompatActivity() {
         setupListeners()
         blockBackWhileUnsolved()
         applyAlarmIntent(intent)
+
+        ContextCompat.registerReceiver(
+            this,
+            duckTriggeredReceiver,
+            IntentFilter(AlarmForegroundService.ACTION_DUCK_TRIGGERED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -248,6 +269,10 @@ class AlarmChallengeActivity : AppCompatActivity() {
 
     private fun triggerDuckAndRead() {
         AlarmForegroundService.sendCommand(this, AlarmForegroundService.ACTION_DUCK_AUDIO)
+        presentDuckFeedbackAndSpeak()
+    }
+
+    private fun presentDuckFeedbackAndSpeak() {
         if (requireMathChallenge && !challengeSolved) {
             val duckSeconds = prefs.duckDurationSeconds
             val notice = getString(R.string.duck_active_notice, duckSeconds)
@@ -278,6 +303,10 @@ class AlarmChallengeActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(duckTriggeredReceiver)
+        } catch (_: Exception) {
+        }
         tts?.stop()
         tts?.shutdown()
         tts = null

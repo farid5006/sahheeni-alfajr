@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.farid.sahheenialfajr.model.CalcMethodOption
 import com.farid.sahheenialfajr.model.CityPreset
-import com.farid.sahheenialfajr.model.CustomAlarmConfig
+import com.farid.sahheenialfajr.model.CustomAlarmItem
 import com.farid.sahheenialfajr.model.MathDifficulty
 import com.farid.sahheenialfajr.model.PrayerAlarmConfig
 import com.farid.sahheenialfajr.model.PrayerType
+import org.json.JSONArray
+import org.json.JSONObject
 
 class AppPreferences(context: Context) {
 
@@ -102,33 +104,116 @@ class AppPreferences(context: Context) {
     fun getAllManualAdjustments(): Map<PrayerType, Int> =
         PrayerType.entries.associateWith { getManualAdjustment(it) }
 
-    fun getCustomAlarmConfig(): CustomAlarmConfig {
-        return CustomAlarmConfig(
-            enabled = prefs.getBoolean(KEY_CUSTOM_ENABLED, false),
-            hour = prefs.getInt(KEY_CUSTOM_HOUR, 13).coerceIn(0, 23),
-            minute = prefs.getInt(KEY_CUSTOM_MINUTE, 30).coerceIn(0, 59),
-            label = prefs.getString(KEY_CUSTOM_LABEL, "") ?: "",
-            requireMathChallenge = prefs.getBoolean(KEY_CUSTOM_REQUIRE_MATH, true)
-        )
+    fun getCustomAlarms(): List<CustomAlarmItem> {
+        migrateLegacyCustomAlarmIfNeeded()
+        val raw = prefs.getString(KEY_CUSTOM_ALARMS_JSON, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val daysJson = obj.optJSONArray("repeatDays") ?: JSONArray()
+                    val days = buildSet {
+                        for (d in 0 until daysJson.length()) {
+                            add(daysJson.getInt(d))
+                        }
+                    }
+                    add(
+                        CustomAlarmItem(
+                            id = obj.getInt("id"),
+                            enabled = obj.optBoolean("enabled", true),
+                            hour = obj.getInt("hour").coerceIn(0, 23),
+                            minute = obj.getInt("minute").coerceIn(0, 59),
+                            label = obj.optString("label", ""),
+                            requireMathChallenge = obj.optBoolean("requireMathChallenge", true),
+                            repeatDays = days
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
-    fun setCustomAlarmEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_CUSTOM_ENABLED, enabled).apply()
+    fun getCustomAlarmById(id: Int): CustomAlarmItem? =
+        getCustomAlarms().firstOrNull { it.id == id }
+
+    fun nextCustomAlarmId(): Int {
+        val next = prefs.getInt(KEY_NEXT_CUSTOM_ALARM_ID, 1)
+        prefs.edit().putInt(KEY_NEXT_CUSTOM_ALARM_ID, next + 1).apply()
+        return next
     }
 
-    fun setCustomAlarmTime(hour: Int, minute: Int) {
-        prefs.edit()
-            .putInt(KEY_CUSTOM_HOUR, hour.coerceIn(0, 23))
-            .putInt(KEY_CUSTOM_MINUTE, minute.coerceIn(0, 59))
-            .apply()
+    fun saveCustomAlarm(item: CustomAlarmItem) {
+        val list = getCustomAlarms().toMutableList()
+        val existingIdx = list.indexOfFirst { it.id == item.id }
+        if (existingIdx >= 0) {
+            list[existingIdx] = item
+        } else {
+            list.add(item)
+        }
+        persistCustomAlarms(list)
     }
 
-    fun setCustomAlarmLabel(label: String) {
-        prefs.edit().putString(KEY_CUSTOM_LABEL, label.trim()).apply()
+    fun deleteCustomAlarm(id: Int) {
+        val updated = getCustomAlarms().filterNot { it.id == id }
+        persistCustomAlarms(updated)
     }
 
-    fun setCustomAlarmRequireMath(requireMath: Boolean) {
-        prefs.edit().putBoolean(KEY_CUSTOM_REQUIRE_MATH, requireMath).apply()
+    fun setCustomAlarmEnabled(id: Int, enabled: Boolean) {
+        val existing = getCustomAlarmById(id) ?: return
+        saveCustomAlarm(existing.copy(enabled = enabled))
+    }
+
+    private fun persistCustomAlarms(list: List<CustomAlarmItem>) {
+        val array = JSONArray()
+        for (item in list) {
+            val daysArray = JSONArray()
+            item.repeatDays.sorted().forEach { daysArray.put(it) }
+            val obj = JSONObject().apply {
+                put("id", item.id)
+                put("enabled", item.enabled)
+                put("hour", item.hour)
+                put("minute", item.minute)
+                put("label", item.label)
+                put("requireMathChallenge", item.requireMathChallenge)
+                put("repeatDays", daysArray)
+            }
+            array.put(obj)
+        }
+        prefs.edit().putString(KEY_CUSTOM_ALARMS_JSON, array.toString()).apply()
+    }
+
+    private fun migrateLegacyCustomAlarmIfNeeded() {
+        if (prefs.getBoolean(KEY_LEGACY_CUSTOM_MIGRATED, false)) return
+        val hasLegacy = prefs.contains(KEY_CUSTOM_ENABLED) ||
+            prefs.contains(KEY_CUSTOM_HOUR) ||
+            prefs.contains(KEY_CUSTOM_LABEL)
+        if (hasLegacy && !prefs.contains(KEY_CUSTOM_ALARMS_JSON)) {
+            val legacyEnabled = prefs.getBoolean(KEY_CUSTOM_ENABLED, false)
+            val legacyHour = prefs.getInt(KEY_CUSTOM_HOUR, 13).coerceIn(0, 23)
+            val legacyMinute = prefs.getInt(KEY_CUSTOM_MINUTE, 30).coerceIn(0, 59)
+            val legacyLabel = prefs.getString(KEY_CUSTOM_LABEL, "") ?: ""
+            val legacyMath = prefs.getBoolean(KEY_CUSTOM_REQUIRE_MATH, true)
+            if (legacyEnabled || legacyLabel.isNotBlank()) {
+                val id = nextCustomAlarmId()
+                persistCustomAlarms(
+                    listOf(
+                        CustomAlarmItem(
+                            id = id,
+                            enabled = legacyEnabled,
+                            hour = legacyHour,
+                            minute = legacyMinute,
+                            label = legacyLabel,
+                            requireMathChallenge = legacyMath,
+                            repeatDays = emptySet()
+                        )
+                    )
+                )
+            }
+        }
+        prefs.edit().putBoolean(KEY_LEGACY_CUSTOM_MIGRATED, true).apply()
     }
 
     fun saveLocation(
@@ -165,6 +250,10 @@ class AppPreferences(context: Context) {
         private const val KEY_DUCK_SECONDS = "duck_seconds"
         private const val KEY_RINGTONE_URI = "ringtone_uri"
         private const val KEY_VIBRATE_ENABLED = "vibrate_enabled"
+
+        private const val KEY_CUSTOM_ALARMS_JSON = "custom_alarms_json"
+        private const val KEY_NEXT_CUSTOM_ALARM_ID = "next_custom_alarm_id"
+        private const val KEY_LEGACY_CUSTOM_MIGRATED = "legacy_custom_migrated"
         private const val KEY_CUSTOM_ENABLED = "custom_alarm_enabled"
         private const val KEY_CUSTOM_HOUR = "custom_alarm_hour"
         private const val KEY_CUSTOM_MINUTE = "custom_alarm_minute"

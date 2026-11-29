@@ -9,6 +9,7 @@ import android.text.format.DateFormat
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
@@ -21,8 +22,10 @@ import com.farid.sahheenialfajr.data.AppPreferences
 import com.farid.sahheenialfajr.databinding.ActivityMainBinding
 import com.farid.sahheenialfajr.domain.PrayerTimeCalculator
 import com.farid.sahheenialfajr.location.LocationHelper
+import com.farid.sahheenialfajr.model.CustomAlarmItem
 import com.farid.sahheenialfajr.model.PrayerType
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputLayout
@@ -102,36 +105,8 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        binding.switchCustomAlarm.setOnCheckedChangeListener { _, isChecked ->
-            prefs.setCustomAlarmEnabled(isChecked)
-            if (isChecked) {
-                AlarmScheduler.scheduleCustomAlarm(this)
-            } else {
-                AlarmScheduler.cancelCustomAlarm(this)
-            }
-            renderCustomAlarmCard()
-            renderNextAlarmSummary()
-        }
-
-        binding.btnPickCustomTime.setOnClickListener {
-            val current = prefs.getCustomAlarmConfig()
-            TimePickerDialog(
-                this,
-                { _, selectedHour, selectedMinute ->
-                    prefs.setCustomAlarmTime(selectedHour, selectedMinute)
-                    prefs.setCustomAlarmEnabled(true)
-                    AlarmScheduler.scheduleCustomAlarm(this)
-                    renderCustomAlarmCard()
-                    renderNextAlarmSummary()
-                },
-                current.hour,
-                current.minute,
-                DateFormat.is24HourFormat(this)
-            ).show()
-        }
-
-        binding.btnEditCustomLabel.setOnClickListener {
-            showCustomLabelDialog()
+        binding.btnAddCustomAlarm.setOnClickListener {
+            showCustomAlarmEditorDialog(existing = null)
         }
     }
 
@@ -192,7 +167,7 @@ class MainActivity : AppCompatActivity() {
         updatePermissionBanner()
         renderNextAlarmSummary()
         renderPrayerCards()
-        renderCustomAlarmCard()
+        renderCustomAlarmsList()
     }
 
     private fun updatePermissionBanner() {
@@ -271,68 +246,197 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderCustomAlarmCard() {
-        val config = prefs.getCustomAlarmConfig()
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, config.hour)
-            set(Calendar.MINUTE, config.minute)
-        }
-        val formatted = timeFormat.format(cal.time)
-        val modeLabel = if (config.requireMathChallenge) {
-            getString(R.string.custom_mode_math)
-        } else {
-            getString(R.string.custom_mode_normal)
-        }
-        binding.tvCustomAlarmTitle.text = config.displayTitle(getString(R.string.custom_alarm_title))
-        binding.tvCustomAlarmTime.text = if (config.enabled) {
-            "مفعل — الساعة $formatted ($modeLabel)"
-        } else {
-            "متوقف — التوقيت المحفوظ: $formatted ($modeLabel)"
-        }
+    private fun renderCustomAlarmsList() {
+        val alarms = prefs.getCustomAlarms()
+        binding.customAlarmsContainer.removeAllViews()
+        binding.tvNoCustomAlarms.visibility = if (alarms.isEmpty()) View.VISIBLE else View.GONE
 
-        binding.switchCustomAlarm.setOnCheckedChangeListener(null)
-        binding.switchCustomAlarm.isChecked = config.enabled
-        binding.switchCustomAlarm.setOnCheckedChangeListener { _, isChecked ->
-            prefs.setCustomAlarmEnabled(isChecked)
-            if (isChecked) {
-                AlarmScheduler.scheduleCustomAlarm(this)
+        val inflater = LayoutInflater.from(this)
+        for (item in alarms) {
+            val card = inflater.inflate(
+                R.layout.item_custom_alarm,
+                binding.customAlarmsContainer,
+                false
+            )
+            val tvTitle = card.findViewById<TextView>(R.id.tvCustomItemTitle)
+            val tvTime = card.findViewById<TextView>(R.id.tvCustomItemTime)
+            val tvMeta = card.findViewById<TextView>(R.id.tvCustomItemMeta)
+            val switchItem = card.findViewById<MaterialSwitch>(R.id.switchCustomItem)
+            val btnEdit = card.findViewById<MaterialButton>(R.id.btnEditCustomItem)
+            val btnDelete = card.findViewById<MaterialButton>(R.id.btnDeleteCustomItem)
+
+            val title = item.displayTitle(getString(R.string.custom_alarm_title))
+            val formattedTime = formatHourMinute(item.hour, item.minute)
+            val modeText = if (item.requireMathChallenge) {
+                getString(R.string.custom_mode_math)
             } else {
-                AlarmScheduler.cancelCustomAlarm(this)
+                getString(R.string.custom_mode_normal)
             }
-            renderCustomAlarmCard()
-            renderNextAlarmSummary()
-        }
+            val repeatText = item.repeatSummaryArabic()
+            val statusText = if (item.enabled) "مفعل" else "متوقف"
 
-        binding.cbCustomRequireMath.setOnCheckedChangeListener(null)
-        binding.cbCustomRequireMath.isChecked = config.requireMathChallenge
-        binding.cbCustomRequireMath.setOnCheckedChangeListener { _, isChecked ->
-            prefs.setCustomAlarmRequireMath(isChecked)
-            if (prefs.getCustomAlarmConfig().enabled) {
-                AlarmScheduler.scheduleCustomAlarm(this)
+            tvTitle.text = title
+            tvTime.text = "الساعة $formattedTime — $statusText"
+            tvMeta.text = "$repeatText • $modeText"
+
+            switchItem.setOnCheckedChangeListener(null)
+            switchItem.isChecked = item.enabled
+            switchItem.contentDescription = "تفعيل أو إيقاف $title الساعة $formattedTime"
+            switchItem.setOnCheckedChangeListener { _, isChecked ->
+                val updated = item.copy(enabled = isChecked)
+                prefs.saveCustomAlarm(updated)
+                if (isChecked) {
+                    AlarmScheduler.scheduleCustomAlarm(this, updated)
+                } else {
+                    AlarmScheduler.cancelCustomAlarm(this, updated.id)
+                }
+                renderCustomAlarmsList()
+                renderNextAlarmSummary()
             }
-            renderCustomAlarmCard()
-            renderNextAlarmSummary()
+
+            btnEdit.contentDescription = "تعديل منبه $title"
+            btnEdit.setOnClickListener {
+                showCustomAlarmEditorDialog(existing = item)
+            }
+
+            btnDelete.contentDescription = "حذف منبه $title"
+            btnDelete.setOnClickListener {
+                confirmDeleteCustomAlarm(item)
+            }
+
+            binding.customAlarmsContainer.addView(card)
         }
     }
 
-    private fun showCustomLabelDialog() {
-        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_custom_alarm_label, null)
-        val etLabel = dialogView.findViewById<EditText>(R.id.etCustomAlarmLabel)
-        etLabel.setText(prefs.getCustomAlarmConfig().label)
+    private fun showCustomAlarmEditorDialog(existing: CustomAlarmItem?) {
+        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_custom_alarm_editor, null)
+        val tvSelectedTime = dialogView.findViewById<TextView>(R.id.tvEditorSelectedTime)
+        val btnPickTime = dialogView.findViewById<MaterialButton>(R.id.btnEditorPickTime)
+        val etLabel = dialogView.findViewById<EditText>(R.id.etEditorLabel)
+        val cbRequireMath = dialogView.findViewById<MaterialCheckBox>(R.id.cbEditorRequireMath)
+        val rgRepeat = dialogView.findViewById<RadioGroup>(R.id.rgRepeatMode)
+        val rbOnce = dialogView.findViewById<RadioButton>(R.id.rbRepeatOnce)
+        val rbDays = dialogView.findViewById<RadioButton>(R.id.rbRepeatDays)
+        val layoutDays = dialogView.findViewById<LinearLayout>(R.id.layoutRepeatDaysContainer)
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.dialog_custom_label_title)
+        val dayCheckboxes = listOf(
+            Calendar.SATURDAY to dialogView.findViewById<MaterialCheckBox>(R.id.cbDaySat),
+            Calendar.SUNDAY to dialogView.findViewById<MaterialCheckBox>(R.id.cbDaySun),
+            Calendar.MONDAY to dialogView.findViewById<MaterialCheckBox>(R.id.cbDayMon),
+            Calendar.TUESDAY to dialogView.findViewById<MaterialCheckBox>(R.id.cbDayTue),
+            Calendar.WEDNESDAY to dialogView.findViewById<MaterialCheckBox>(R.id.cbDayWed),
+            Calendar.THURSDAY to dialogView.findViewById<MaterialCheckBox>(R.id.cbDayThu),
+            Calendar.FRIDAY to dialogView.findViewById<MaterialCheckBox>(R.id.cbDayFri)
+        )
+
+        val nowCal = Calendar.getInstance().apply { add(Calendar.MINUTE, 30) }
+        var selectedHour = existing?.hour ?: nowCal.get(Calendar.HOUR_OF_DAY)
+        var selectedMinute = existing?.minute ?: nowCal.get(Calendar.MINUTE)
+
+        fun updateTimeDisplay() {
+            tvSelectedTime.text = "الساعة ${formatHourMinute(selectedHour, selectedMinute)}"
+        }
+        updateTimeDisplay()
+
+        etLabel.setText(existing?.label.orEmpty())
+        cbRequireMath.isChecked = existing?.requireMathChallenge ?: true
+
+        val initialDays = existing?.repeatDays.orEmpty()
+        if (initialDays.isEmpty()) {
+            rbOnce.isChecked = true
+            layoutDays.visibility = View.GONE
+        } else {
+            rbDays.isChecked = true
+            layoutDays.visibility = View.VISIBLE
+            dayCheckboxes.forEach { (dayConst, cb) ->
+                cb.isChecked = dayConst in initialDays
+            }
+        }
+
+        rgRepeat.setOnCheckedChangeListener { _, checkedId ->
+            layoutDays.visibility = if (checkedId == R.id.rbRepeatDays) View.VISIBLE else View.GONE
+        }
+
+        btnPickTime.setOnClickListener {
+            TimePickerDialog(
+                this,
+                { _, h, m ->
+                    selectedHour = h
+                    selectedMinute = m
+                    updateTimeDisplay()
+                },
+                selectedHour,
+                selectedMinute,
+                DateFormat.is24HourFormat(this)
+            ).show()
+        }
+
+        val dialogTitle = if (existing == null) {
+            R.string.dialog_add_custom_alarm
+        } else {
+            R.string.dialog_edit_custom_alarm
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(dialogTitle)
             .setView(dialogView)
-            .setPositiveButton(R.string.btn_save) { _, _ ->
-                prefs.setCustomAlarmLabel(etLabel.text?.toString().orEmpty())
-                if (prefs.getCustomAlarmConfig().enabled) {
-                    AlarmScheduler.scheduleCustomAlarm(this)
+            .setPositiveButton(R.string.btn_save, null)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val chosenDays = if (rbDays.isChecked) {
+                    dayCheckboxes.filter { it.second.isChecked }.map { it.first }.toSet()
+                } else {
+                    emptySet()
                 }
-                renderCustomAlarmCard()
+                if (rbDays.isChecked && chosenDays.isEmpty()) {
+                    Toast.makeText(this, R.string.select_at_least_one_day, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+
+                val id = existing?.id ?: prefs.nextCustomAlarmId()
+                val item = CustomAlarmItem(
+                    id = id,
+                    enabled = true,
+                    hour = selectedHour,
+                    minute = selectedMinute,
+                    label = etLabel.text?.toString().orEmpty().trim(),
+                    requireMathChallenge = cbRequireMath.isChecked,
+                    repeatDays = chosenDays
+                )
+                prefs.saveCustomAlarm(item)
+                AlarmScheduler.scheduleCustomAlarm(this, item)
+                renderCustomAlarmsList()
+                renderNextAlarmSummary()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmDeleteCustomAlarm(item: CustomAlarmItem) {
+        val title = item.displayTitle(getString(R.string.custom_alarm_title))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.confirm_delete_alarm_title)
+            .setMessage(getString(R.string.confirm_delete_alarm_msg, title))
+            .setPositiveButton(R.string.btn_delete_alarm) { _, _ ->
+                AlarmScheduler.cancelCustomAlarm(this, item.id)
+                prefs.deleteCustomAlarm(item.id)
+                renderCustomAlarmsList()
                 renderNextAlarmSummary()
             }
             .setNegativeButton(R.string.btn_cancel, null)
             .show()
+    }
+
+    private fun formatHourMinute(hour: Int, minute: Int): String {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+        }
+        return timeFormat.format(cal.time)
     }
 
     private fun formatOffsetDescription(offsetMinutes: Int): String {

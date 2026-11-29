@@ -99,18 +99,33 @@ object PrayerTimeCalculator {
         hour: Int,
         minute: Int,
         nowMillis: Long,
+        repeatDays: Set<Int> = emptySet(),
         timeZone: TimeZone = TimeZone.getDefault()
     ): Long {
-        val target = Calendar.getInstance(timeZone).apply {
+        val base = Calendar.getInstance(timeZone).apply {
             timeInMillis = nowMillis
             set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
             set(Calendar.MINUTE, minute.coerceIn(0, 59))
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
-        if (target.timeInMillis <= nowMillis + 5_000L) {
-            target.add(Calendar.DAY_OF_YEAR, 1)
+        if (repeatDays.isEmpty()) {
+            if (base.timeInMillis <= nowMillis + 5_000L) {
+                base.add(Calendar.DAY_OF_YEAR, 1)
+            }
+            return base.timeInMillis
         }
-        return target.timeInMillis
+
+        for (dayOffset in 0..7) {
+            val candidate = (base.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, dayOffset)
+            }
+            val dayOfWeek = candidate.get(Calendar.DAY_OF_WEEK)
+            if (dayOfWeek in repeatDays && candidate.timeInMillis > nowMillis + 5_000L) {
+                return candidate.timeInMillis
+            }
+        }
+        base.add(Calendar.DAY_OF_YEAR, 1)
+        return base.timeInMillis
     }
 }

@@ -105,4 +105,26 @@ class PrayerTimeCalculatorTest {
         }.timeInMillis
         assertEquals(expected, next)
     }
+
+    @Test
+    fun `computeNextCustomAlarmMillis selects next matching weekday when repeatDays set`() {
+        // 2026-11-28 is Saturday at 15:00 Cairo time
+        val nowCal = Calendar.getInstance(cairoTz).apply {
+            set(2026, Calendar.NOVEMBER, 28, 15, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        // Repeat on Monday only -> next Monday is 2026-11-30
+        val next = PrayerTimeCalculator.computeNextCustomAlarmMillis(
+            hour = 14,
+            minute = 15,
+            nowMillis = nowCal.timeInMillis,
+            repeatDays = setOf(Calendar.MONDAY),
+            timeZone = cairoTz
+        )
+        val expected = Calendar.getInstance(cairoTz).apply {
+            set(2026, Calendar.NOVEMBER, 30, 14, 15, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        assertEquals(expected, next)
+    }
 }

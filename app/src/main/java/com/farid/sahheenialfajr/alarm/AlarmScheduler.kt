@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import com.farid.sahheenialfajr.data.AppPreferences
 import com.farid.sahheenialfajr.domain.PrayerTimeCalculator
+import com.farid.sahheenialfajr.model.CustomAlarmItem
 import com.farid.sahheenialfajr.model.PrayerType
 import com.farid.sahheenialfajr.ui.MainActivity
 import java.text.SimpleDateFormat
@@ -21,13 +22,14 @@ data class NextAlarmSummary(
 
 object AlarmScheduler {
 
-    private const val CUSTOM_ALARM_REQUEST_CODE = 201
+    private const val CUSTOM_ALARM_REQUEST_CODE_BASE = 2000
     private const val SNOOZE_REQUEST_CODE = 301
     private const val TEST_ALARM_REQUEST_CODE = 401
 
     const val EXTRA_ALARM_LABEL = "extra_alarm_label"
     const val EXTRA_PRAYER_KEY = "extra_prayer_key"
     const val EXTRA_IS_CUSTOM = "extra_is_custom"
+    const val EXTRA_CUSTOM_ALARM_ID = "extra_custom_alarm_id"
     const val EXTRA_IS_SNOOZE = "extra_is_snooze"
     const val EXTRA_IS_TEST = "extra_is_test"
     const val EXTRA_REQUIRE_MATH = "extra_require_math"
@@ -48,11 +50,12 @@ object AlarmScheduler {
                 cancelPrayerAlarm(context, prayer)
             }
         }
-        val customConfig = prefs.getCustomAlarmConfig()
-        if (customConfig.enabled) {
-            scheduleCustomAlarm(context)
-        } else {
-            cancelCustomAlarm(context)
+        for (item in prefs.getCustomAlarms()) {
+            if (item.enabled) {
+                scheduleCustomAlarm(context, item)
+            } else {
+                cancelCustomAlarm(context, item.id)
+            }
         }
     }
 
@@ -90,31 +93,36 @@ object AlarmScheduler {
         cancelByRequestCode(context, prayer.requestCode)
     }
 
-    fun scheduleCustomAlarm(context: Context): Long? {
-        val prefs = AppPreferences(context)
-        val config = prefs.getCustomAlarmConfig()
-        if (!config.enabled) {
-            cancelCustomAlarm(context)
+    fun scheduleCustomAlarm(context: Context, item: CustomAlarmItem): Long? {
+        if (!item.enabled) {
+            cancelCustomAlarm(context, item.id)
             return null
         }
         val triggerMillis = PrayerTimeCalculator.computeNextCustomAlarmMillis(
-            hour = config.hour,
-            minute = config.minute,
-            nowMillis = System.currentTimeMillis()
+            hour = item.hour,
+            minute = item.minute,
+            nowMillis = System.currentTimeMillis(),
+            repeatDays = item.repeatDays
         )
         val intent = Intent(context, AlarmReceiver::class.java).apply {
-            putExtra(EXTRA_ALARM_LABEL, config.displayTitle("منبه حر"))
+            putExtra(EXTRA_ALARM_LABEL, item.displayTitle("منبه حر"))
             putExtra(EXTRA_IS_CUSTOM, true)
+            putExtra(EXTRA_CUSTOM_ALARM_ID, item.id)
             putExtra(EXTRA_IS_SNOOZE, false)
             putExtra(EXTRA_IS_TEST, false)
-            putExtra(EXTRA_REQUIRE_MATH, config.requireMathChallenge)
+            putExtra(EXTRA_REQUIRE_MATH, item.requireMathChallenge)
         }
-        setAlarmClockInternal(context, CUSTOM_ALARM_REQUEST_CODE, triggerMillis, intent)
+        setAlarmClockInternal(
+            context,
+            CUSTOM_ALARM_REQUEST_CODE_BASE + item.id,
+            triggerMillis,
+            intent
+        )
         return triggerMillis
     }
 
-    fun cancelCustomAlarm(context: Context) {
-        cancelByRequestCode(context, CUSTOM_ALARM_REQUEST_CODE)
+    fun cancelCustomAlarm(context: Context, alarmId: Int) {
+        cancelByRequestCode(context, CUSTOM_ALARM_REQUEST_CODE_BASE + alarmId)
     }
 
     fun scheduleSnooze(
@@ -167,14 +175,16 @@ object AlarmScheduler {
             }
         }
 
-        val custom = prefs.getCustomAlarmConfig()
-        if (custom.enabled) {
-            val trigger = PrayerTimeCalculator.computeNextCustomAlarmMillis(
-                hour = custom.hour,
-                minute = custom.minute,
-                nowMillis = now
-            )
-            candidates.add(custom.displayTitle("المنبه الحر") to trigger)
+        for (item in prefs.getCustomAlarms()) {
+            if (item.enabled) {
+                val trigger = PrayerTimeCalculator.computeNextCustomAlarmMillis(
+                    hour = item.hour,
+                    minute = item.minute,
+                    nowMillis = now,
+                    repeatDays = item.repeatDays
+                )
+                candidates.add(item.displayTitle("منبه حر") to trigger)
+            }
         }
 
         val earliest = candidates.minByOrNull { it.second } ?: return null
@@ -201,7 +211,7 @@ object AlarmScheduler {
         )
         val showIntent = PendingIntent.getActivity(
             context,
-            requestCode + 1000,
+            requestCode + 10_000,
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

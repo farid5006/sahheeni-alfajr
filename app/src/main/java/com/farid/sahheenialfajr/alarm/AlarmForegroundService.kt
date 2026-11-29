@@ -5,10 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -17,11 +20,13 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.farid.sahheenialfajr.R
 import com.farid.sahheenialfajr.data.AppPreferences
 import com.farid.sahheenialfajr.ui.AlarmChallengeActivity
@@ -31,15 +36,38 @@ class AlarmForegroundService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var audioManager: AudioManager? = null
     private val handler = Handler(Looper.getMainLooper())
+
     private var currentLabel: String = "منبه صلاة الفجر"
     private var currentPrayerKey: String? = null
     private var currentRequireMath: Boolean = true
     private var isPausedForDecision: Boolean = false
+    private var isDucked: Boolean = false
+
+    private var initialAlarmVolume: Int = -1
+    private var initialMusicVolume: Int = -1
+    private var ignoreVolumeChangesUntilMs: Long = 0L
+    private var volumeReceiverRegistered: Boolean = false
 
     private val restoreAudioRunnable = Runnable {
         if (!isPausedForDecision) {
             restoreFullVolumeAndVibration()
+        }
+    }
+
+    private val volumeChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != ACTION_SYSTEM_VOLUME_CHANGED) return
+            if (SystemClock.elapsedRealtime() < ignoreVolumeChangesUntilMs) return
+            if (isPausedForDecision || isDucked) return
+
+            val streamType = intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1)
+            if (streamType == AudioManager.STREAM_ALARM || streamType == AudioManager.STREAM_MUSIC) {
+                restoreSystemStreamVolumes()
+                duckAudioTemporarily()
+                notifyActivityDuckTriggered()
+            }
         }
     }
 
@@ -58,6 +86,7 @@ class AlarmForegroundService : Service() {
             ACTION_STOP -> stopAlarmAndService()
             else -> {
                 isPausedForDecision = false
+                isDucked = false
                 currentLabel = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL)
                     ?: getString(R.string.challenge_default_title)
                 currentPrayerKey = intent?.getStringExtra(AlarmScheduler.EXTRA_PRAYER_KEY)
@@ -71,6 +100,7 @@ class AlarmForegroundService : Service() {
     private fun startAlarmPlayback() {
         createChannelIfNeeded()
         acquireWakeLock()
+        captureInitialVolumesAndListen()
 
         val challengeIntent = Intent(this, AlarmChallengeActivity::class.java).apply {
             addFlags(
@@ -118,6 +148,55 @@ class AlarmForegroundService : Service() {
         } catch (_: Exception) {
             // Full-screen intent handles locked/background launches on modern Android
         }
+    }
+
+    private fun captureInitialVolumesAndListen() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audioManager = am
+        initialAlarmVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+        initialMusicVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+
+        if (!volumeReceiverRegistered) {
+            val filter = IntentFilter(ACTION_SYSTEM_VOLUME_CHANGED)
+            ContextCompat.registerReceiver(
+                this,
+                volumeChangeReceiver,
+                filter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            volumeReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterVolumeListener() {
+        if (volumeReceiverRegistered) {
+            try {
+                unregisterReceiver(volumeChangeReceiver)
+            } catch (_: Exception) {
+            }
+            volumeReceiverRegistered = false
+        }
+    }
+
+    private fun restoreSystemStreamVolumes() {
+        val am = audioManager ?: return
+        ignoreVolumeChangesUntilMs = SystemClock.elapsedRealtime() + 800L
+        try {
+            if (initialAlarmVolume > 0 && am.getStreamVolume(AudioManager.STREAM_ALARM) != initialAlarmVolume) {
+                am.setStreamVolume(AudioManager.STREAM_ALARM, initialAlarmVolume, 0)
+            }
+            if (initialMusicVolume >= 0 && am.getStreamVolume(AudioManager.STREAM_MUSIC) != initialMusicVolume) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, initialMusicVolume, 0)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun notifyActivityDuckTriggered() {
+        val broadcast = Intent(ACTION_DUCK_TRIGGERED).apply {
+            setPackage(packageName)
+        }
+        sendBroadcast(broadcast)
     }
 
     private fun startMediaPlayer() {
@@ -190,6 +269,7 @@ class AlarmForegroundService : Service() {
 
     private fun duckAudioTemporarily() {
         if (isPausedForDecision) return
+        isDucked = true
         val prefs = AppPreferences(this)
         val duckSeconds = prefs.duckDurationSeconds
         handler.removeCallbacks(restoreAudioRunnable)
@@ -199,6 +279,7 @@ class AlarmForegroundService : Service() {
     }
 
     private fun restoreFullVolumeAndVibration() {
+        isDucked = false
         mediaPlayer?.let {
             if (!it.isPlaying) {
                 try {
@@ -213,6 +294,7 @@ class AlarmForegroundService : Service() {
 
     private fun pauseForDecision() {
         isPausedForDecision = true
+        isDucked = false
         handler.removeCallbacks(restoreAudioRunnable)
         mediaPlayer?.let {
             if (it.isPlaying) {
@@ -226,7 +308,9 @@ class AlarmForegroundService : Service() {
     }
 
     private fun stopAlarmAndService() {
+        isDucked = false
         handler.removeCallbacks(restoreAudioRunnable)
+        unregisterVolumeListener()
         stopMediaPlayer()
         vibrator?.cancel()
         vibrator = null
@@ -293,6 +377,7 @@ class AlarmForegroundService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(restoreAudioRunnable)
+        unregisterVolumeListener()
         stopMediaPlayer()
         vibrator?.cancel()
         releaseWakeLock()
@@ -303,11 +388,15 @@ class AlarmForegroundService : Service() {
         private const val CHANNEL_ID = "sahheeni_alarm_channel"
         private const val NOTIFICATION_ID = 7001
 
+        private const val ACTION_SYSTEM_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
+        private const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
+
         const val ACTION_START = "com.farid.sahheenialfajr.action.START"
         const val ACTION_DUCK_AUDIO = "com.farid.sahheenialfajr.action.DUCK"
         const val ACTION_RESTORE_AUDIO = "com.farid.sahheenialfajr.action.RESTORE"
         const val ACTION_PAUSE_FOR_DECISION = "com.farid.sahheenialfajr.action.PAUSE_DECISION"
         const val ACTION_STOP = "com.farid.sahheenialfajr.action.STOP"
+        const val ACTION_DUCK_TRIGGERED = "com.farid.sahheenialfajr.action.DUCK_TRIGGERED"
 
         fun sendCommand(context: Context, action: String) {
             val intent = Intent(context, AlarmForegroundService::class.java).apply {

@@ -1,32 +1,39 @@
 package com.farid.sahheenialfajr
 
-import com.farid.sahheenialfajr.model.CustomAlarmConfig
+import com.farid.sahheenialfajr.model.CustomAlarmItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Calendar
 
 class CustomAlarmConfigTest {
 
     @Test
-    fun `custom alarm enables math challenge by default and handles blank or custom labels`() {
-        val defaultConfig = CustomAlarmConfig(
+    fun `custom alarm enables math challenge and one-time repeat by default`() {
+        val defaultConfig = CustomAlarmItem(
+            id = 1,
             enabled = true,
             hour = 13,
-            minute = 30,
-            label = ""
+            minute = 30
         )
         assertTrue(defaultConfig.requireMathChallenge)
-        assertEquals("منبه القيلولة أو الوقت الثابت", defaultConfig.displayTitle())
-        assertEquals("المنبه الحر", defaultConfig.displayTitle("المنبه الحر"))
+        assertTrue(defaultConfig.isOneTime)
+        assertEquals("مرة واحدة فقط", defaultConfig.repeatSummaryArabic())
+        assertEquals("منبه حر", defaultConfig.displayTitle())
 
-        val namedConfig = CustomAlarmConfig(
+        val namedRepeating = CustomAlarmItem(
+            id = 2,
             enabled = true,
             hour = 14,
             minute = 0,
             label = "  قيلولة الظهر  ",
-            requireMathChallenge = false
+            requireMathChallenge = false,
+            repeatDays = setOf(Calendar.SATURDAY, Calendar.MONDAY)
         )
-        assertEquals("قيلولة الظهر", namedConfig.displayTitle())
-        assertEquals(false, namedConfig.requireMathChallenge)
+        assertEquals("قيلولة الظهر", namedRepeating.displayTitle())
+        assertFalse(namedRepeating.requireMathChallenge)
+        assertFalse(namedRepeating.isOneTime)
+        assertEquals("السبت، الإثنين", namedRepeating.repeatSummaryArabic())
     }
 }
