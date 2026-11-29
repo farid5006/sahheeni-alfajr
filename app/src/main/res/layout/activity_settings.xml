@@ -11,19 +11,75 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/brand_primary"
+        app:navigationContentDescription="@string/nav_back_cd"
         app:navigationIconTint="@color/brand_on_primary"
         app:title="@string/settings_title"
         app:titleTextColor="@color/brand_on_primary" />
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/settingsScrollView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipToPadding="false"
         android:padding="16dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
+
+            <!-- 0. Language Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:strokeColor="@color/outline_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:accessibilityHeading="true"
+                        android:text="@string/settings_section_language"
+                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textColor="@color/brand_primary"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/label_language"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                        android:textColor="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvLanguageValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+                        android:textColor="@color/text_primary" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnChangeLanguage"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="@string/btn_change_language"
+                        app:cornerRadius="14dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- 1. Location Card -->
             <com.google.android.material.card.MaterialCardView
@@ -55,15 +111,15 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:accessibilityLiveRegion="polite"
                         android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                         android:textColor="@color/text_primary" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnGpsLocationSetting"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_gps_update"
                         app:cornerRadius="14dp" />
 
@@ -71,8 +127,9 @@
                         android:id="@+id/btnPickCitySetting"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_pick_city"
                         app:cornerRadius="14dp" />
                 </LinearLayout>
@@ -123,8 +180,9 @@
                         android:id="@+id/btnChangeCalcMethod"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_change_calc_method"
                         app:cornerRadius="14dp" />
 
@@ -148,8 +206,9 @@
                         android:id="@+id/btnChangeMadhab"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_change_madhab"
                         app:cornerRadius="14dp" />
 
@@ -157,8 +216,9 @@
                         android:id="@+id/btnManualAdjustments"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_manual_adjustments"
                         app:cornerRadius="14dp" />
                 </LinearLayout>
@@ -209,8 +269,9 @@
                         android:id="@+id/btnChangeDifficulty"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_change_difficulty"
                         app:cornerRadius="14dp" />
 
@@ -242,8 +303,9 @@
                         android:id="@+id/btnChangeProblemCount"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_change_problem_count"
                         app:cornerRadius="14dp" />
 
@@ -267,8 +329,9 @@
                         android:id="@+id/btnChangeSnooze"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_change_snooze"
                         app:cornerRadius="14dp" />
                 </LinearLayout>
@@ -319,8 +382,9 @@
                         android:id="@+id/btnPickRingtone"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_pick_ringtone"
                         app:cornerRadius="14dp" />
 
@@ -328,8 +392,9 @@
                         android:id="@+id/btnResetRingtone"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
                         android:text="@string/btn_reset_ringtone"
                         app:cornerRadius="14dp" />
 

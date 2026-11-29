@@ -17,21 +17,24 @@
         <RadioButton
             android:id="@+id/rbBeforeAdhan"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:text="@string/radio_before_adhan"
             android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
         <RadioButton
             android:id="@+id/rbAtAdhan"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:text="@string/radio_at_adhan"
             android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
         <RadioButton
             android:id="@+id/rbAfterAdhan"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:text="@string/radio_after_adhan"
             android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
     </RadioGroup>
@@ -47,8 +50,10 @@
             android:id="@+id/etOffsetMinutes"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:imeOptions="actionDone"
             android:inputType="number"
-            android:maxLength="3" />
+            android:maxLength="3"
+            android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
 
 </LinearLayout>

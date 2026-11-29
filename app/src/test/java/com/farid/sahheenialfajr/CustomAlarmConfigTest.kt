@@ -19,7 +19,8 @@ class CustomAlarmConfigTest {
         )
         assertTrue(defaultConfig.requireMathChallenge)
         assertTrue(defaultConfig.isOneTime)
-        assertEquals("مرة واحدة فقط", defaultConfig.repeatSummaryArabic())
+        assertEquals("مرة واحدة فقط", defaultConfig.repeatSummary(isArabic = true))
+        assertEquals("Once only", defaultConfig.repeatSummary(isArabic = false))
         assertEquals("منبه حر", defaultConfig.displayTitle())
 
         val namedRepeating = CustomAlarmItem(
@@ -29,11 +30,13 @@ class CustomAlarmConfigTest {
             minute = 0,
             label = "  قيلولة الظهر  ",
             requireMathChallenge = false,
-            repeatDays = setOf(Calendar.SATURDAY, Calendar.MONDAY)
+            repeatDays = setOf(Calendar.SATURDAY, Calendar.MONDAY, 99)
         )
         assertEquals("قيلولة الظهر", namedRepeating.displayTitle())
         assertFalse(namedRepeating.requireMathChallenge)
         assertFalse(namedRepeating.isOneTime)
-        assertEquals("السبت، الإثنين", namedRepeating.repeatSummaryArabic())
+        assertEquals(setOf(Calendar.SATURDAY, Calendar.MONDAY), namedRepeating.validRepeatDays)
+        assertEquals("السبت، الإثنين", namedRepeating.repeatSummary(isArabic = true))
+        assertEquals("Sat, Mon", namedRepeating.repeatSummary(isArabic = false))
     }
 }

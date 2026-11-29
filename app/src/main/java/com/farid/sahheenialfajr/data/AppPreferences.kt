@@ -2,6 +2,7 @@ package com.farid.sahheenialfajr.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.UserManager
 import com.farid.sahheenialfajr.model.CalcMethodOption
 import com.farid.sahheenialfajr.model.CityPreset
 import com.farid.sahheenialfajr.model.CustomAlarmItem
@@ -10,15 +11,19 @@ import com.farid.sahheenialfajr.model.PrayerAlarmConfig
 import com.farid.sahheenialfajr.model.PrayerType
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 
 class AppPreferences(context: Context) {
 
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = openDeviceProtectedPreferences(context.applicationContext)
 
     var hasLocationSet: Boolean
         get() = prefs.getBoolean(KEY_LOCATION_SET, false)
         set(value) = prefs.edit().putBoolean(KEY_LOCATION_SET, value).apply()
+
+    var hasUserSelectedCalcMethod: Boolean
+        get() = prefs.getBoolean(KEY_USER_SELECTED_CALC_METHOD, false)
+        set(value) = prefs.edit().putBoolean(KEY_USER_SELECTED_CALC_METHOD, value).apply()
 
     var cityName: String
         get() = prefs.getString(KEY_CITY_NAME, CityPreset.DEFAULT_CAIRO.nameAr)
@@ -80,6 +85,14 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_VIBRATE_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_VIBRATE_ENABLED, value).apply()
 
+    fun registerChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     fun getPrayerAlarmConfig(prayer: PrayerType): PrayerAlarmConfig {
         val enabled = prefs.getBoolean("prayer_${prayer.key}_enabled", false)
         val offset = prefs.getInt("prayer_${prayer.key}_offset", prayer.defaultOffsetMinutes)
@@ -107,15 +120,22 @@ class AppPreferences(context: Context) {
     fun getCustomAlarms(): List<CustomAlarmItem> {
         migrateLegacyCustomAlarmIfNeeded()
         val raw = prefs.getString(KEY_CUSTOM_ALARMS_JSON, null) ?: return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            buildList {
-                for (i in 0 until array.length()) {
+        val array = try {
+            JSONArray(raw)
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return buildList {
+            for (i in 0 until array.length()) {
+                try {
                     val obj = array.getJSONObject(i)
                     val daysJson = obj.optJSONArray("repeatDays") ?: JSONArray()
                     val days = buildSet {
                         for (d in 0 until daysJson.length()) {
-                            add(daysJson.getInt(d))
+                            val dayVal = daysJson.getInt(d)
+                            if (dayVal in Calendar.SUNDAY..Calendar.SATURDAY) {
+                                add(dayVal)
+                            }
                         }
                     }
                     add(
@@ -129,10 +149,10 @@ class AppPreferences(context: Context) {
                             repeatDays = days
                         )
                     )
+                } catch (_: Exception) {
+                    // Isolate single malformed entry without losing the rest
                 }
             }
-        } catch (_: Exception) {
-            emptyList()
         }
     }
 
@@ -170,7 +190,7 @@ class AppPreferences(context: Context) {
         val array = JSONArray()
         for (item in list) {
             val daysArray = JSONArray()
-            item.repeatDays.sorted().forEach { daysArray.put(it) }
+            item.validRepeatDays.sorted().forEach { daysArray.put(it) }
             val obj = JSONObject().apply {
                 put("id", item.id)
                 put("enabled", item.enabled)
@@ -189,6 +209,7 @@ class AppPreferences(context: Context) {
         if (prefs.getBoolean(KEY_LEGACY_CUSTOM_MIGRATED, false)) return
         val hasLegacy = prefs.contains(KEY_CUSTOM_ENABLED) ||
             prefs.contains(KEY_CUSTOM_HOUR) ||
+            prefs.contains(KEY_CUSTOM_MINUTE) ||
             prefs.contains(KEY_CUSTOM_LABEL)
         if (hasLegacy && !prefs.contains(KEY_CUSTOM_ALARMS_JSON)) {
             val legacyEnabled = prefs.getBoolean(KEY_CUSTOM_ENABLED, false)
@@ -196,24 +217,29 @@ class AppPreferences(context: Context) {
             val legacyMinute = prefs.getInt(KEY_CUSTOM_MINUTE, 30).coerceIn(0, 59)
             val legacyLabel = prefs.getString(KEY_CUSTOM_LABEL, "") ?: ""
             val legacyMath = prefs.getBoolean(KEY_CUSTOM_REQUIRE_MATH, true)
-            if (legacyEnabled || legacyLabel.isNotBlank()) {
-                val id = nextCustomAlarmId()
-                persistCustomAlarms(
-                    listOf(
-                        CustomAlarmItem(
-                            id = id,
-                            enabled = legacyEnabled,
-                            hour = legacyHour,
-                            minute = legacyMinute,
-                            label = legacyLabel,
-                            requireMathChallenge = legacyMath,
-                            repeatDays = emptySet()
-                        )
+            val id = nextCustomAlarmId()
+            persistCustomAlarms(
+                listOf(
+                    CustomAlarmItem(
+                        id = id,
+                        enabled = legacyEnabled,
+                        hour = legacyHour,
+                        minute = legacyMinute,
+                        label = legacyLabel,
+                        requireMathChallenge = legacyMath,
+                        repeatDays = emptySet()
                     )
                 )
-            }
+            )
         }
-        prefs.edit().putBoolean(KEY_LEGACY_CUSTOM_MIGRATED, true).apply()
+        prefs.edit()
+            .remove(KEY_CUSTOM_ENABLED)
+            .remove(KEY_CUSTOM_HOUR)
+            .remove(KEY_CUSTOM_MINUTE)
+            .remove(KEY_CUSTOM_LABEL)
+            .remove(KEY_CUSTOM_REQUIRE_MATH)
+            .putBoolean(KEY_LEGACY_CUSTOM_MIGRATED, true)
+            .apply()
     }
 
     fun saveLocation(
@@ -238,6 +264,7 @@ class AppPreferences(context: Context) {
     companion object {
         private const val PREFS_NAME = "sahheeni_alfajr_prefs"
         private const val KEY_LOCATION_SET = "location_set"
+        private const val KEY_USER_SELECTED_CALC_METHOD = "user_selected_calc_method"
         private const val KEY_CITY_NAME = "city_name"
         private const val KEY_COUNTRY_CODE = "country_code"
         private const val KEY_LATITUDE = "latitude"
@@ -259,5 +286,26 @@ class AppPreferences(context: Context) {
         private const val KEY_CUSTOM_MINUTE = "custom_alarm_minute"
         private const val KEY_CUSTOM_LABEL = "custom_alarm_label"
         private const val KEY_CUSTOM_REQUIRE_MATH = "custom_alarm_require_math"
+
+        private const val KEY_DE_MIGRATED = "de_storage_migrated"
+
+        private fun openDeviceProtectedPreferences(appContext: Context): SharedPreferences {
+            val deContext = appContext.createDeviceProtectedStorageContext()
+            val dePrefs = deContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (!dePrefs.getBoolean(KEY_DE_MIGRATED, false)) {
+                val userManager = appContext.getSystemService(Context.USER_SERVICE) as? UserManager
+                if (userManager?.isUserUnlocked == true) {
+                    try {
+                        deContext.moveSharedPreferencesFrom(appContext, PREFS_NAME)
+                    } catch (_: Exception) {
+                    }
+                    deContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_DE_MIGRATED, true)
+                        .apply()
+                }
+            }
+            return deContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }
     }
 }

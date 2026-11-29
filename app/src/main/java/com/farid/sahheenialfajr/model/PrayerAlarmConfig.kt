@@ -17,26 +17,31 @@ data class CustomAlarmItem(
     val requireMathChallenge: Boolean = true,
     val repeatDays: Set<Int> = emptySet()
 ) {
+    val validRepeatDays: Set<Int>
+        get() = repeatDays.filter { it in Calendar.SUNDAY..Calendar.SATURDAY }.toSet()
+
     val isOneTime: Boolean
-        get() = repeatDays.isEmpty()
+        get() = validRepeatDays.isEmpty()
 
     fun displayTitle(defaultTitle: String = "منبه حر"): String =
         label.trim().ifEmpty { defaultTitle }
 
-    fun repeatSummaryArabic(): String {
-        if (repeatDays.isEmpty()) return "مرة واحدة فقط"
-        if (repeatDays.size == 7) return "يومياً"
+    fun repeatSummary(isArabic: Boolean): String {
+        val valid = validRepeatDays
+        if (valid.isEmpty()) return if (isArabic) "مرة واحدة فقط" else "Once only"
+        if (valid.size == 7) return if (isArabic) "يومياً" else "Every day"
         val orderedDays = listOf(
-            Calendar.SATURDAY to "السبت",
-            Calendar.SUNDAY to "الأحد",
-            Calendar.MONDAY to "الإثنين",
-            Calendar.TUESDAY to "الثلاثاء",
-            Calendar.WEDNESDAY to "الأربعاء",
-            Calendar.THURSDAY to "الخميس",
-            Calendar.FRIDAY to "الجمعة"
+            Calendar.SATURDAY to if (isArabic) "السبت" else "Sat",
+            Calendar.SUNDAY to if (isArabic) "الأحد" else "Sun",
+            Calendar.MONDAY to if (isArabic) "الإثنين" else "Mon",
+            Calendar.TUESDAY to if (isArabic) "الثلاثاء" else "Tue",
+            Calendar.WEDNESDAY to if (isArabic) "الأربعاء" else "Wed",
+            Calendar.THURSDAY to if (isArabic) "الخميس" else "Thu",
+            Calendar.FRIDAY to if (isArabic) "الجمعة" else "Fri"
         )
+        val separator = if (isArabic) "، " else ", "
         return orderedDays
-            .filter { it.first in repeatDays }
-            .joinToString("، ") { it.second }
+            .filter { it.first in valid }
+            .joinToString(separator) { it.second }
     }
 }

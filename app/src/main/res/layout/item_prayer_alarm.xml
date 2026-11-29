@@ -57,15 +57,17 @@
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchPrayerAlarm"
                 android:layout_width="wrap_content"
-                android:layout_height="48dp" />
+                android:layout_height="wrap_content"
+                android:minHeight="48dp" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnEditPrayerOffset"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:minHeight="48dp"
             android:text="@string/btn_edit_timing"
             app:cornerRadius="14dp" />
     </LinearLayout>

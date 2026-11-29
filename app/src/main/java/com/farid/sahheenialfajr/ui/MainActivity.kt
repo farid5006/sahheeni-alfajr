@@ -3,6 +3,7 @@ package com.farid.sahheenialfajr.ui
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -14,11 +15,14 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.farid.sahheenialfajr.R
 import com.farid.sahheenialfajr.alarm.AlarmScheduler
 import com.farid.sahheenialfajr.data.AppPreferences
+import com.farid.sahheenialfajr.data.LocaleHelper
 import com.farid.sahheenialfajr.databinding.ActivityMainBinding
 import com.farid.sahheenialfajr.domain.PrayerTimeCalculator
 import com.farid.sahheenialfajr.location.LocationHelper
@@ -32,13 +36,23 @@ import com.google.android.material.textfield.TextInputLayout
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
+import java.util.TimeZone
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: AppPreferences
-    private val timeFormat = SimpleDateFormat("hh:mm a", Locale("ar"))
+    private var activeDialog: AlertDialog? = null
+    private var pendingStartupLocation: Boolean = false
+
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                renderNextAlarmSummary()
+                renderCustomAlarmsList()
+            }
+        }
+    }
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -56,12 +70,18 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) {
         updatePermissionBanner()
+        if (pendingStartupLocation) {
+            pendingStartupLocation = false
+            requestInitialLocationIfNeeded()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        EdgeToEdgeHelper.applyScrollableInsets(binding.mainScrollView)
 
         prefs = AppPreferences(this)
 
@@ -69,9 +89,25 @@ class MainActivity : AppCompatActivity() {
         requestStartupPermissionsIfNeeded()
     }
 
+    override fun onStart() {
+        super.onStart()
+        prefs.registerChangeListener(prefsListener)
+    }
+
+    override fun onStop() {
+        prefs.unregisterChangeListener(prefsListener)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         renderAll()
+    }
+
+    override fun onDestroy() {
+        activeDialog?.dismiss()
+        activeDialog = null
+        super.onDestroy()
     }
 
     private fun setupQuickActions() {
@@ -111,44 +147,48 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestStartupPermissionsIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        val needsNotification = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !PermissionUtils.isNotificationGranted(this)
-        ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
 
-        if (!prefs.hasLocationSet) {
-            if (LocationHelper.hasLocationPermission(this)) {
-                fetchAndSaveCurrentLocation()
-            } else {
-                locationPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
+        if (needsNotification) {
+            pendingStartupLocation = !prefs.hasLocationSet
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            requestInitialLocationIfNeeded()
+        }
+    }
+
+    private fun requestInitialLocationIfNeeded() {
+        if (prefs.hasLocationSet) return
+        if (LocationHelper.hasLocationPermission(this)) {
+            fetchAndSaveCurrentLocation()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
                 )
-            }
+            )
         }
     }
 
     private fun fetchAndSaveCurrentLocation() {
         binding.tvLocationSummary.text = getString(R.string.location_updating)
         LocationHelper.fetchCurrentLocation(this) { resolved ->
+            if (isFinishing || isDestroyed) return@fetchCurrentLocation
             if (resolved != null) {
-                val shouldAutoMethod = !prefs.hasLocationSet || resolved.countryCode.isNotBlank()
+                val autoMethod = !prefs.hasUserSelectedCalcMethod && resolved.countryCode.isNotBlank()
                 prefs.saveLocation(
                     city = resolved.cityName,
                     country = resolved.countryCode,
                     lat = resolved.latitude,
                     lon = resolved.longitude,
-                    autoSelectMethod = shouldAutoMethod
+                    autoSelectMethod = autoMethod
                 )
                 AlarmScheduler.scheduleAllEnabled(this)
-                Toast.makeText(
-                    this,
-                    getString(R.string.location_updated, resolved.cityName),
-                    Toast.LENGTH_SHORT
-                ).show()
+                val updatedMsg = getString(R.string.location_updated, resolved.cityName)
+                Toast.makeText(this, updatedMsg, Toast.LENGTH_SHORT).show()
+                binding.tvLocationSummary.announceForAccessibility(updatedMsg)
             } else {
                 Toast.makeText(this, R.string.location_failed, Toast.LENGTH_LONG).show()
             }
@@ -157,10 +197,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderAll() {
+        val isAr = LocaleHelper.isArabic(this)
+        val methodDisplay = prefs.calcMethod.displayName(isAr)
         val locationLabel = if (prefs.hasLocationSet) {
-            "${prefs.cityName} • ${prefs.calcMethod.arabicName}"
+            "${prefs.cityName} • $methodDisplay"
         } else {
-            "${getString(R.string.location_not_set)} • ${prefs.calcMethod.arabicName}"
+            "${getString(R.string.location_not_set)} • $methodDisplay"
         }
         binding.tvLocationSummary.text = locationLabel
 
@@ -178,13 +220,14 @@ class MainActivity : AppCompatActivity() {
     private fun renderNextAlarmSummary() {
         val summary = AlarmScheduler.getNextScheduledSummary(this)
         binding.tvNextAlarmSummary.text = if (summary != null) {
-            "${summary.label} — الساعة ${summary.formattedTime}"
+            getString(R.string.next_alarm_format, summary.label, summary.formattedTime)
         } else {
             getString(R.string.next_alarm_none)
         }
     }
 
     private fun renderPrayerCards() {
+        val isAr = LocaleHelper.isArabic(this)
         val schedule = PrayerTimeCalculator.calculateForDate(
             date = Date(),
             latitude = prefs.latitude,
@@ -209,23 +252,29 @@ class MainActivity : AppCompatActivity() {
             val switchAlarm = cardView.findViewById<MaterialSwitch>(R.id.switchPrayerAlarm)
             val btnEdit = cardView.findViewById<MaterialButton>(R.id.btnEditPrayerOffset)
 
-            val config = prefs.getPrayerAlarmConfig(prayer)
+            val prayerName = prayer.displayName(isAr)
             val adhanMillis = schedule.adhanTimesMillis.getValue(prayer)
-            val alarmMillis = adhanMillis + config.offsetMinutes * 60_000L
 
-            tvName.text = "صلاة ${prayer.arabicName}"
-            tvAdhan.text = getString(R.string.adhan_time_label, timeFormat.format(Date(adhanMillis)))
+            tvName.text = getString(R.string.prayer_title_format, prayerName)
+            tvAdhan.text = getString(R.string.adhan_time_label, formatTimeMillis(adhanMillis))
 
-            val offsetDesc = formatOffsetDescription(config.offsetMinutes)
-            tvSchedule.text = if (config.enabled) {
-                getString(R.string.alarm_time_label, timeFormat.format(Date(alarmMillis)), offsetDesc)
-            } else {
-                "${getString(R.string.alarm_disabled_label)} ($offsetDesc)"
+            fun bindPrayerScheduleText() {
+                val latestConfig = prefs.getPrayerAlarmConfig(prayer)
+                val alarmMillis = adhanMillis + latestConfig.offsetMinutes * 60_000L
+                val offsetDesc = formatOffsetDescription(latestConfig.offsetMinutes)
+                tvSchedule.text = if (latestConfig.enabled) {
+                    getString(R.string.alarm_time_label, formatTimeMillis(alarmMillis), offsetDesc)
+                } else {
+                    getString(R.string.alarm_disabled_label, offsetDesc)
+                }
             }
+
+            val config = prefs.getPrayerAlarmConfig(prayer)
+            bindPrayerScheduleText()
 
             switchAlarm.setOnCheckedChangeListener(null)
             switchAlarm.isChecked = config.enabled
-            switchAlarm.contentDescription = getString(R.string.prayer_switch_cd, prayer.arabicName)
+            switchAlarm.contentDescription = getString(R.string.prayer_switch_cd, prayerName)
             switchAlarm.setOnCheckedChangeListener { _, isChecked ->
                 prefs.setPrayerEnabled(prayer, isChecked)
                 if (isChecked) {
@@ -233,11 +282,12 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     AlarmScheduler.cancelPrayerAlarm(this, prayer)
                 }
-                renderPrayerCards()
+                // Update text in-place without rebuilding views to preserve TalkBack/Jieshuo focus
+                bindPrayerScheduleText()
                 renderNextAlarmSummary()
             }
 
-            btnEdit.contentDescription = "تعديل توقيت منبه صلاة ${prayer.arabicName}"
+            btnEdit.contentDescription = getString(R.string.btn_edit_timing_cd, prayerName)
             btnEdit.setOnClickListener {
                 showOffsetDialog(prayer)
             }
@@ -247,6 +297,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderCustomAlarmsList() {
+        val isAr = LocaleHelper.isArabic(this)
         val alarms = prefs.getCustomAlarms()
         binding.customAlarmsContainer.removeAllViews()
         binding.tvNoCustomAlarms.visibility = if (alarms.isEmpty()) View.VISIBLE else View.GONE
@@ -272,34 +323,44 @@ class MainActivity : AppCompatActivity() {
             } else {
                 getString(R.string.custom_mode_normal)
             }
-            val repeatText = item.repeatSummaryArabic()
-            val statusText = if (item.enabled) "مفعل" else "متوقف"
+            val repeatText = item.repeatSummary(isAr)
+
+            fun bindCustomStatusText(enabled: Boolean) {
+                tvTime.text = if (enabled) {
+                    getString(R.string.custom_time_enabled_format, formattedTime)
+                } else {
+                    getString(R.string.custom_time_disabled_format, formattedTime)
+                }
+            }
 
             tvTitle.text = title
-            tvTime.text = "الساعة $formattedTime — $statusText"
+            bindCustomStatusText(item.enabled)
             tvMeta.text = "$repeatText • $modeText"
 
             switchItem.setOnCheckedChangeListener(null)
             switchItem.isChecked = item.enabled
-            switchItem.contentDescription = "تفعيل أو إيقاف $title الساعة $formattedTime"
+            switchItem.contentDescription = getString(R.string.custom_switch_cd_format, title, formattedTime)
             switchItem.setOnCheckedChangeListener { _, isChecked ->
-                val updated = item.copy(enabled = isChecked)
+                val latest = prefs.getCustomAlarmById(item.id) ?: item
+                val updated = latest.copy(enabled = isChecked)
                 prefs.saveCustomAlarm(updated)
                 if (isChecked) {
                     AlarmScheduler.scheduleCustomAlarm(this, updated)
                 } else {
                     AlarmScheduler.cancelCustomAlarm(this, updated.id)
                 }
-                renderCustomAlarmsList()
+                // Update text in-place without rebuilding list to preserve TalkBack/Jieshuo focus
+                bindCustomStatusText(isChecked)
                 renderNextAlarmSummary()
             }
 
-            btnEdit.contentDescription = "تعديل منبه $title"
+            btnEdit.contentDescription = getString(R.string.custom_edit_cd_format, title)
             btnEdit.setOnClickListener {
-                showCustomAlarmEditorDialog(existing = item)
+                val latest = prefs.getCustomAlarmById(item.id) ?: item
+                showCustomAlarmEditorDialog(existing = latest)
             }
 
-            btnDelete.contentDescription = "حذف منبه $title"
+            btnDelete.contentDescription = getString(R.string.custom_delete_cd_format, title)
             btnDelete.setOnClickListener {
                 confirmDeleteCustomAlarm(item)
             }
@@ -334,14 +395,14 @@ class MainActivity : AppCompatActivity() {
         var selectedMinute = existing?.minute ?: nowCal.get(Calendar.MINUTE)
 
         fun updateTimeDisplay() {
-            tvSelectedTime.text = "الساعة ${formatHourMinute(selectedHour, selectedMinute)}"
+            tvSelectedTime.text = formatHourMinute(selectedHour, selectedMinute)
         }
         updateTimeDisplay()
 
         etLabel.setText(existing?.label.orEmpty())
         cbRequireMath.isChecked = existing?.requireMathChallenge ?: true
 
-        val initialDays = existing?.repeatDays.orEmpty()
+        val initialDays = existing?.validRepeatDays.orEmpty()
         if (initialDays.isEmpty()) {
             rbOnce.isChecked = true
             layoutDays.visibility = View.GONE
@@ -377,6 +438,7 @@ class MainActivity : AppCompatActivity() {
             R.string.dialog_edit_custom_alarm
         }
 
+        activeDialog?.dismiss()
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(dialogTitle)
             .setView(dialogView)
@@ -397,9 +459,10 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val id = existing?.id ?: prefs.nextCustomAlarmId()
+                val preservedEnabled = existing?.enabled ?: true
                 val item = CustomAlarmItem(
                     id = id,
-                    enabled = true,
+                    enabled = preservedEnabled,
                     hour = selectedHour,
                     minute = selectedMinute,
                     label = etLabel.text?.toString().orEmpty().trim(),
@@ -407,18 +470,24 @@ class MainActivity : AppCompatActivity() {
                     repeatDays = chosenDays
                 )
                 prefs.saveCustomAlarm(item)
-                AlarmScheduler.scheduleCustomAlarm(this, item)
+                if (item.enabled) {
+                    AlarmScheduler.scheduleCustomAlarm(this, item)
+                } else {
+                    AlarmScheduler.cancelCustomAlarm(this, item.id)
+                }
                 renderCustomAlarmsList()
                 renderNextAlarmSummary()
                 dialog.dismiss()
             }
         }
+        activeDialog = dialog
         dialog.show()
     }
 
     private fun confirmDeleteCustomAlarm(item: CustomAlarmItem) {
         val title = item.displayTitle(getString(R.string.custom_alarm_title))
-        MaterialAlertDialogBuilder(this)
+        activeDialog?.dismiss()
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.confirm_delete_alarm_title)
             .setMessage(getString(R.string.confirm_delete_alarm_msg, title))
             .setPositiveButton(R.string.btn_delete_alarm) { _, _ ->
@@ -429,6 +498,7 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.btn_cancel, null)
             .show()
+        activeDialog = dialog
     }
 
     private fun formatHourMinute(hour: Int, minute: Int): String {
@@ -436,18 +506,33 @@ class MainActivity : AppCompatActivity() {
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
         }
-        return timeFormat.format(cal.time)
+        return formatTimeMillis(cal.timeInMillis)
+    }
+
+    private fun formatTimeMillis(millis: Long): String {
+        val pattern = if (DateFormat.is24HourFormat(this)) "HH:mm" else "hh:mm a"
+        val fmt = SimpleDateFormat(pattern, LocaleHelper.effectiveLocale(this)).apply {
+            timeZone = TimeZone.getDefault()
+        }
+        return fmt.format(Date(millis))
     }
 
     private fun formatOffsetDescription(offsetMinutes: Int): String {
         return when {
-            offsetMinutes < 0 -> getString(R.string.offset_before, -offsetMinutes)
-            offsetMinutes > 0 -> getString(R.string.offset_after, offsetMinutes)
+            offsetMinutes < 0 -> {
+                val minsText = resources.getQuantityString(R.plurals.minutes_count, -offsetMinutes, -offsetMinutes)
+                getString(R.string.offset_before, minsText)
+            }
+            offsetMinutes > 0 -> {
+                val minsText = resources.getQuantityString(R.plurals.minutes_count, offsetMinutes, offsetMinutes)
+                getString(R.string.offset_after, minsText)
+            }
             else -> getString(R.string.offset_exact)
         }
     }
 
     private fun showOffsetDialog(prayer: PrayerType) {
+        val isAr = LocaleHelper.isArabic(this)
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_prayer_offset, null)
         val rgMode = dialogView.findViewById<RadioGroup>(R.id.rgOffsetMode)
         val rbBefore = dialogView.findViewById<RadioButton>(R.id.rbBeforeAdhan)
@@ -456,7 +541,8 @@ class MainActivity : AppCompatActivity() {
         val tilMinutes = dialogView.findViewById<TextInputLayout>(R.id.tilOffsetMinutes)
         val etMinutes = dialogView.findViewById<EditText>(R.id.etOffsetMinutes)
 
-        val currentOffset = prefs.getPrayerAlarmConfig(prayer).offsetMinutes
+        val currentConfig = prefs.getPrayerAlarmConfig(prayer)
+        val currentOffset = currentConfig.offsetMinutes
         when {
             currentOffset < 0 -> {
                 rbBefore.isChecked = true
@@ -474,6 +560,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         rgMode.setOnCheckedChangeListener { _, checkedId ->
+            tilMinutes.error = null
             if (checkedId == R.id.rbAtAdhan) {
                 tilMinutes.visibility = View.GONE
             } else {
@@ -484,22 +571,36 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.dialog_offset_title, prayer.arabicName))
+        activeDialog?.dismiss()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.dialog_offset_title, prayer.displayName(isAr)))
             .setView(dialogView)
-            .setPositiveButton(R.string.btn_save) { _, _ ->
-                val newOffset = when (rgMode.checkedRadioButtonId) {
-                    R.id.rbAtAdhan -> 0
-                    R.id.rbAfterAdhan -> (etMinutes.text?.toString()?.toIntOrNull() ?: 10).coerceIn(1, 120)
-                    else -> -(etMinutes.text?.toString()?.toIntOrNull() ?: 15).coerceIn(1, 120)
+            .setPositiveButton(R.string.btn_save, null)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val newOffset = if (rgMode.checkedRadioButtonId == R.id.rbAtAdhan) {
+                    0
+                } else {
+                    val parsed = etMinutes.text?.toString()?.trim()?.toIntOrNull()
+                    if (parsed == null || parsed !in 1..120) {
+                        tilMinutes.error = getString(R.string.minutes_invalid_error)
+                        return@setOnClickListener
+                    }
+                    if (rgMode.checkedRadioButtonId == R.id.rbAfterAdhan) parsed else -parsed
                 }
                 prefs.setPrayerOffset(prayer, newOffset)
-                prefs.setPrayerEnabled(prayer, true)
-                AlarmScheduler.schedulePrayerAlarm(this, prayer)
+                if (currentConfig.enabled) {
+                    AlarmScheduler.schedulePrayerAlarm(this, prayer)
+                }
                 renderPrayerCards()
                 renderNextAlarmSummary()
+                dialog.dismiss()
             }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+        }
+        activeDialog = dialog
+        dialog.show()
     }
 }

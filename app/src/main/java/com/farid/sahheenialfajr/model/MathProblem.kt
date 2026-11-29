@@ -1,9 +1,15 @@
 package com.farid.sahheenialfajr.model
 
-enum class MathDifficulty(val key: String, val arabicLabel: String) {
-    EASY("easy", "سهل (جمع وطرح بسيط)"),
-    MEDIUM("medium", "متوسط (جمع وطرح وضرب خفيف)"),
-    HARD("hard", "صعب (عمليات متعددة)");
+enum class MathDifficulty(
+    val key: String,
+    val arabicLabel: String,
+    val englishLabel: String
+) {
+    EASY("easy", "سهل (جمع وطرح بسيط)", "Easy (basic addition & subtraction)"),
+    MEDIUM("medium", "متوسط (جمع وطرح وضرب خفيف)", "Medium (addition, subtraction & light multiplication)"),
+    HARD("hard", "صعب (عمليات متعددة)", "Hard (multi-step arithmetic)");
+
+    fun displayLabel(isArabic: Boolean): String = if (isArabic) arabicLabel else englishLabel
 
     companion object {
         fun fromKey(key: String?): MathDifficulty =
@@ -13,7 +19,7 @@ enum class MathDifficulty(val key: String, val arabicLabel: String) {
 
 data class MathProblem(
     val expressionText: String,
-    val spokenArabicQuestion: String,
+    val spokenQuestion: String,
     val correctAnswer: Int,
     val options: List<Int>
 )

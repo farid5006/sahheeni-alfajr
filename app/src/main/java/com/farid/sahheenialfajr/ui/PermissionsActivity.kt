@@ -3,16 +3,21 @@ package com.farid.sahheenialfajr.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
+import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import com.farid.sahheenialfajr.R
 import com.farid.sahheenialfajr.databinding.ActivityPermissionsBinding
 import com.google.android.material.button.MaterialButton
@@ -20,6 +25,8 @@ import com.google.android.material.button.MaterialButton
 class PermissionsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPermissionsBinding
+    private var requestedNotificationsOnce = false
+    private var requestedLocationOnce = false
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -28,9 +35,11 @@ class PermissionsActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityPermissionsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        EdgeToEdgeHelper.applyToolbarAndScrollInsets(binding.toolbarPermissions, binding.permissionsScrollView)
 
         setSupportActionBar(binding.toolbarPermissions)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -56,7 +65,25 @@ class PermissionsActivity : AppCompatActivity() {
             granted = PermissionUtils.isNotificationGranted(this),
             onAction = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                    val hasBasePerm = ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (!hasBasePerm) {
+                        if (requestedNotificationsOnce &&
+                            !ActivityCompat.shouldShowRequestPermissionRationale(
+                                this,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            )
+                        ) {
+                            openAppNotificationSettings()
+                        } else {
+                            requestedNotificationsOnce = true
+                            permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                        }
+                    } else {
+                        openAppNotificationSettings()
+                    }
                 } else {
                     openAppNotificationSettings()
                 }
@@ -112,12 +139,24 @@ class PermissionsActivity : AppCompatActivity() {
             description = getString(R.string.perm_location_desc),
             granted = PermissionUtils.isLocationGranted(this),
             onAction = {
-                permissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
+                val shouldShow = ActivityCompat.shouldShowRequestPermissionRationale(
+                    this,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ) || ActivityCompat.shouldShowRequestPermissionRationale(
+                    this,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
                 )
+                if (requestedLocationOnce && !shouldShow) {
+                    openAppDetailsSettings()
+                } else {
+                    requestedLocationOnce = true
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }
             }
         )
     }
@@ -146,20 +185,23 @@ class PermissionsActivity : AppCompatActivity() {
             ivStatus.setImageResource(R.drawable.ic_check)
             tvBadge.text = getString(R.string.status_granted)
             tvBadge.setTextColor(ContextCompat.getColor(this, R.color.status_success))
-            tvBadge.setBackgroundColor(ContextCompat.getColor(this, R.color.status_success_bg))
-            btnOpen.isEnabled = false
-            btnOpen.alpha = 0.6f
+            ViewCompat.setBackgroundTintList(
+                tvBadge,
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.status_success_bg))
+            )
+            btnOpen.visibility = View.GONE
         } else {
             ivStatus.setImageResource(R.drawable.ic_warning)
             tvBadge.text = getString(R.string.status_missing)
             tvBadge.setTextColor(ContextCompat.getColor(this, R.color.status_error))
-            tvBadge.setBackgroundColor(ContextCompat.getColor(this, R.color.status_error_bg))
-            btnOpen.isEnabled = true
-            btnOpen.alpha = 1.0f
+            ViewCompat.setBackgroundTintList(
+                tvBadge,
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.status_error_bg))
+            )
+            btnOpen.visibility = View.VISIBLE
+            btnOpen.contentDescription = getString(R.string.btn_open_setting_cd, title)
+            btnOpen.setOnClickListener { onAction() }
         }
-
-        btnOpen.contentDescription = "فتح إعداد $title"
-        btnOpen.setOnClickListener { onAction() }
 
         binding.permissionsContainer.addView(row)
     }

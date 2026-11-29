@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Address
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
@@ -13,9 +14,11 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class ResolvedLocation(
     val latitude: Double,
@@ -25,6 +28,8 @@ data class ResolvedLocation(
 )
 
 object LocationHelper {
+
+    private val geocodeExecutor = Executors.newSingleThreadExecutor()
 
     fun hasLocationPermission(context: Context): Boolean {
         val fine = ContextCompat.checkSelfPermission(
@@ -36,6 +41,14 @@ object LocationHelper {
             Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
         return fine || coarse
+    }
+
+    private fun isProviderEnabledSafe(lm: LocationManager, provider: String): Boolean {
+        return try {
+            lm.isProviderEnabled(provider)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -56,11 +69,12 @@ object LocationHelper {
         }
 
         val provider = when {
-            locationManager.isProviderEnabled(LocationManager.FUSED_PROVIDER) &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> LocationManager.FUSED_PROVIDER
-            locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                isProviderEnabledSafe(locationManager, LocationManager.FUSED_PROVIDER) ->
+                LocationManager.FUSED_PROVIDER
+            isProviderEnabledSafe(locationManager, LocationManager.NETWORK_PROVIDER) ->
                 LocationManager.NETWORK_PROVIDER
-            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
+            isProviderEnabledSafe(locationManager, LocationManager.GPS_PROVIDER) ->
                 LocationManager.GPS_PROVIDER
             else -> null
         }
@@ -79,11 +93,10 @@ object LocationHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val cancellationSignal = CancellationSignal()
             val timeoutHandler = Handler(Looper.getMainLooper())
-            var completed = false
+            val completed = AtomicBoolean(false)
 
             val timeoutRunnable = Runnable {
-                if (!completed) {
-                    completed = true
+                if (completed.compareAndSet(false, true)) {
                     cancellationSignal.cancel()
                     if (fallbackLastKnown != null) {
                         resolveAddressAsync(appContext, fallbackLastKnown, onResult)
@@ -100,8 +113,7 @@ object LocationHelper {
                     cancellationSignal,
                     ContextCompat.getMainExecutor(appContext)
                 ) { location ->
-                    if (!completed) {
-                        completed = true
+                    if (completed.compareAndSet(false, true)) {
                         timeoutHandler.removeCallbacks(timeoutRunnable)
                         val chosen = location ?: fallbackLastKnown
                         if (chosen != null) {
@@ -112,8 +124,7 @@ object LocationHelper {
                     }
                 }
             } catch (_: Exception) {
-                if (!completed) {
-                    completed = true
+                if (completed.compareAndSet(false, true)) {
                     timeoutHandler.removeCallbacks(timeoutRunnable)
                     if (fallbackLastKnown != null) {
                         resolveAddressAsync(appContext, fallbackLastKnown, onResult)
@@ -123,7 +134,6 @@ object LocationHelper {
                 }
             }
         } else {
-            @Suppress("DEPRECATION")
             requestSingleLegacyLocation(appContext, locationManager, provider, fallbackLastKnown, onResult)
         }
     }
@@ -137,13 +147,12 @@ object LocationHelper {
         fallbackLastKnown: Location?,
         onResult: (ResolvedLocation?) -> Unit
     ) {
-        var completed = false
+        val completed = AtomicBoolean(false)
         val handler = Handler(Looper.getMainLooper())
         lateinit var listener: LocationListener
 
         val timeoutRunnable = Runnable {
-            if (!completed) {
-                completed = true
+            if (completed.compareAndSet(false, true)) {
                 try {
                     locationManager.removeUpdates(listener)
                 } catch (_: Exception) {
@@ -158,8 +167,7 @@ object LocationHelper {
 
         listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                if (!completed) {
-                    completed = true
+                if (completed.compareAndSet(false, true)) {
                     handler.removeCallbacks(timeoutRunnable)
                     try {
                         locationManager.removeUpdates(this)
@@ -179,8 +187,7 @@ object LocationHelper {
         try {
             locationManager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
         } catch (_: Exception) {
-            if (!completed) {
-                completed = true
+            if (completed.compareAndSet(false, true)) {
                 handler.removeCallbacks(timeoutRunnable)
                 if (fallbackLastKnown != null) {
                     resolveAddressAsync(context, fallbackLastKnown, onResult)
@@ -218,37 +225,93 @@ object LocationHelper {
         onResult: (ResolvedLocation?) -> Unit
     ) {
         val mainHandler = Handler(Looper.getMainLooper())
-        Executors.newSingleThreadExecutor().execute {
-            var city = String.format(Locale.US, "%.2f, %.2f", location.latitude, location.longitude)
-            var countryCode = ""
+        val fallbackCity = String.format(Locale.US, "%.2f, %.2f", location.latitude, location.longitude)
+        val appLocale = AppCompatDelegate.getApplicationLocales()[0] ?: Locale.getDefault()
+
+        if (!Geocoder.isPresent()) {
+            mainHandler.post {
+                onResult(ResolvedLocation(location.latitude, location.longitude, fallbackCity, ""))
+            }
+            return
+        }
+
+        val geocoder = Geocoder(context, appLocale)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val done = AtomicBoolean(false)
+            val timeout = Runnable {
+                if (done.compareAndSet(false, true)) {
+                    onResult(ResolvedLocation(location.latitude, location.longitude, fallbackCity, ""))
+                }
+            }
+            mainHandler.postDelayed(timeout, 5_000L)
             try {
-                if (Geocoder.isPresent()) {
-                    val geocoder = Geocoder(context, Locale("ar"))
-                    @Suppress("DEPRECATION")
-                    val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
-                    val address = addresses?.firstOrNull()
-                    if (address != null) {
-                        val locality = address.locality ?: address.subAdminArea ?: address.adminArea
-                        val country = address.countryName
-                        city = when {
-                            !locality.isNullOrBlank() && !country.isNullOrBlank() -> "$locality، $country"
-                            !locality.isNullOrBlank() -> locality
-                            !country.isNullOrBlank() -> country
-                            else -> city
+                geocoder.getFromLocation(
+                    location.latitude,
+                    location.longitude,
+                    1,
+                    object : Geocoder.GeocodeListener {
+                        override fun onGeocode(addresses: MutableList<Address>) {
+                            if (done.compareAndSet(false, true)) {
+                                mainHandler.removeCallbacks(timeout)
+                                val resolved = buildResolved(location, addresses.firstOrNull(), fallbackCity, appLocale)
+                                mainHandler.post { onResult(resolved) }
+                            }
                         }
-                        countryCode = address.countryCode.orEmpty()
+
+                        override fun onError(errorMessage: String?) {
+                            if (done.compareAndSet(false, true)) {
+                                mainHandler.removeCallbacks(timeout)
+                                val resolved = ResolvedLocation(location.latitude, location.longitude, fallbackCity, "")
+                                mainHandler.post { onResult(resolved) }
+                            }
+                        }
+                    }
+                )
+            } catch (_: Exception) {
+                if (done.compareAndSet(false, true)) {
+                    mainHandler.removeCallbacks(timeout)
+                    mainHandler.post {
+                        onResult(ResolvedLocation(location.latitude, location.longitude, fallbackCity, ""))
                     }
                 }
-            } catch (_: Exception) {
-                // Keep coordinate fallback when offline
             }
-            val resolved = ResolvedLocation(
-                latitude = location.latitude,
-                longitude = location.longitude,
-                cityName = city,
-                countryCode = countryCode
-            )
-            mainHandler.post { onResult(resolved) }
+        } else {
+            geocodeExecutor.execute {
+                val address = try {
+                    @Suppress("DEPRECATION")
+                    geocoder.getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
+                } catch (_: Exception) {
+                    null
+                }
+                val resolved = buildResolved(location, address, fallbackCity, appLocale)
+                mainHandler.post { onResult(resolved) }
+            }
         }
+    }
+
+    private fun buildResolved(
+        location: Location,
+        address: Address?,
+        fallbackCity: String,
+        locale: Locale
+    ): ResolvedLocation {
+        if (address == null) {
+            return ResolvedLocation(location.latitude, location.longitude, fallbackCity, "")
+        }
+        val locality = address.locality ?: address.subAdminArea ?: address.adminArea
+        val country = address.countryName
+        val separator = if (locale.language.equals("ar", ignoreCase = true)) "، " else ", "
+        val city = when {
+            !locality.isNullOrBlank() && !country.isNullOrBlank() -> "$locality$separator$country"
+            !locality.isNullOrBlank() -> locality
+            !country.isNullOrBlank() -> country
+            else -> fallbackCity
+        }
+        return ResolvedLocation(
+            latitude = location.latitude,
+            longitude = location.longitude,
+            cityName = city,
+            countryCode = address.countryCode.orEmpty()
+        )
     }
 }

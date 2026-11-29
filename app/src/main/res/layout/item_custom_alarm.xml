@@ -57,7 +57,8 @@
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchCustomItem"
                 android:layout_width="wrap_content"
-                android:layout_height="48dp" />
+                android:layout_height="wrap_content"
+                android:minHeight="48dp" />
         </LinearLayout>
 
         <LinearLayout
@@ -70,9 +71,10 @@
                 android:id="@+id/btnEditCustomItem"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
+                android:minHeight="48dp"
                 android:text="@string/btn_edit_alarm"
                 app:cornerRadius="14dp" />
 
@@ -80,8 +82,9 @@
                 android:id="@+id/btnDeleteCustomItem"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:minHeight="48dp"
                 android:text="@string/btn_delete_alarm"
                 android:textColor="@color/status_error"
                 app:cornerRadius="14dp"

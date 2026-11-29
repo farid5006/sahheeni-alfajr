@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/challengeScrollView"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/alarm_bg"
-    android:fillViewport="true">
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:padding="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
-        android:orientation="vertical"
-        android:padding="20dp">
+        android:orientation="vertical">
 
-        <!-- Header -->
         <TextView
             android:id="@+id/tvAlarmTitle"
             android:layout_width="match_parent"
@@ -30,7 +31,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:accessibilityLiveRegion="polite"
             android:gravity="center"
             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
             android:textColor="@color/alarm_text_secondary" />
@@ -43,12 +43,12 @@
             android:layout_marginTop="20dp"
             android:orientation="vertical">
 
-            <!-- Prominent button to quiet the ringing and hear the question -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDuckAndRead"
                 android:layout_width="match_parent"
-                android:layout_height="60dp"
+                android:layout_height="wrap_content"
                 android:backgroundTint="@color/alarm_accent"
+                android:minHeight="60dp"
                 android:text="@string/btn_duck_and_read"
                 android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                 android:textColor="@color/alarm_on_accent"
@@ -57,7 +57,6 @@
                 app:icon="@drawable/ic_volume_down"
                 app:iconTint="@color/alarm_on_accent" />
 
-            <!-- Math Expression Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -86,35 +85,33 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:accessibilityLiveRegion="polite"
                         android:gravity="center"
                         android:textAppearance="@style/TextAppearance.Material3.DisplaySmall"
                         android:textColor="@color/alarm_text_primary"
+                        android:textDirection="ltr"
                         android:textStyle="bold" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Live Feedback Message -->
             <TextView
                 android:id="@+id/tvChallengeFeedback"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:accessibilityLiveRegion="assertive"
                 android:gravity="center"
                 android:minHeight="28dp"
                 android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                 android:textColor="@color/alarm_accent"
                 android:textStyle="bold" />
 
-            <!-- 4 Wide Multiple-Choice Option Buttons -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnOption1"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:backgroundTint="@color/alarm_option_bg"
+                android:minHeight="64dp"
                 android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
                 android:textColor="@color/alarm_text_primary"
                 android:textStyle="bold"
@@ -126,9 +123,10 @@
                 android:id="@+id/btnOption2"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:backgroundTint="@color/alarm_option_bg"
+                android:minHeight="64dp"
                 android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
                 android:textColor="@color/alarm_text_primary"
                 android:textStyle="bold"
@@ -140,9 +138,10 @@
                 android:id="@+id/btnOption3"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:backgroundTint="@color/alarm_option_bg"
+                android:minHeight="64dp"
                 android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
                 android:textColor="@color/alarm_text_primary"
                 android:textStyle="bold"
@@ -154,9 +153,10 @@
                 android:id="@+id/btnOption4"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:backgroundTint="@color/alarm_option_bg"
+                android:minHeight="64dp"
                 android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
                 android:textColor="@color/alarm_text_primary"
                 android:textStyle="bold"
@@ -165,7 +165,7 @@
                 app:strokeWidth="1.5dp" />
         </LinearLayout>
 
-        <!-- Decision Stage (Shown ONLY after solving the problem(s) correctly) -->
+        <!-- Decision Stage -->
         <LinearLayout
             android:id="@+id/layoutDecisionStage"
             android:layout_width="match_parent"
@@ -214,9 +214,10 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDismissAlarm"
                 android:layout_width="match_parent"
-                android:layout_height="68dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:backgroundTint="@color/alarm_accent"
+                android:minHeight="68dp"
                 android:text="@string/btn_dismiss_alarm"
                 android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
                 android:textColor="@color/alarm_on_accent"
@@ -227,9 +228,10 @@
                 android:id="@+id/btnSnoozeAlarm"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:backgroundTint="@color/alarm_option_bg"
+                android:minHeight="64dp"
                 android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                 android:textColor="@color/alarm_text_primary"
                 android:textStyle="bold"

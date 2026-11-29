@@ -1,6 +1,7 @@
 package com.farid.sahheenialfajr.domain
 
 import com.batoulapps.adhan.Coordinates
+import com.batoulapps.adhan.HighLatitudeRule
 import com.batoulapps.adhan.Madhab
 import com.batoulapps.adhan.PrayerTimes
 import com.batoulapps.adhan.data.DateComponents
@@ -32,15 +33,17 @@ object PrayerTimeCalculator {
             cal.get(Calendar.MONTH) + 1,
             cal.get(Calendar.DAY_OF_MONTH)
         )
+        val coords = Coordinates(latitude, longitude)
         val params = methodOption.buildParameters().apply {
             madhab = if (useHanafiAsr) Madhab.HANAFI else Madhab.SHAFI
+            highLatitudeRule = HighLatitudeRule.recommended(coords)
             adjustments.fajr = manualAdjustments[PrayerType.FAJR] ?: 0
             adjustments.dhuhr = manualAdjustments[PrayerType.DHUHR] ?: 0
             adjustments.asr = manualAdjustments[PrayerType.ASR] ?: 0
             adjustments.maghrib = manualAdjustments[PrayerType.MAGHRIB] ?: 0
             adjustments.isha = manualAdjustments[PrayerType.ISHA] ?: 0
         }
-        val prayerTimes = PrayerTimes(Coordinates(latitude, longitude), dateComponents, params)
+        val prayerTimes = PrayerTimes(coords, dateComponents, params)
         fun normalizeMillis(rawMillis: Long): Long = (rawMillis / 1_000L) * 1_000L
         val map = linkedMapOf(
             PrayerType.FAJR to normalizeMillis(prayerTimes.fajr.time),
@@ -60,39 +63,44 @@ object PrayerTimeCalculator {
         methodOption: CalcMethodOption,
         useHanafiAsr: Boolean,
         manualAdjustments: Map<PrayerType, Int> = emptyMap(),
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = TimeZone.getDefault(),
+        minAfterMillis: Long = nowMillis + 5_000L
     ): Long {
         val offsetMillis = config.offsetMinutes * 60_000L
 
-        val todaySchedule = calculateForDate(
-            date = Date(nowMillis),
-            latitude = latitude,
-            longitude = longitude,
-            methodOption = methodOption,
-            useHanafiAsr = useHanafiAsr,
-            manualAdjustments = manualAdjustments,
-            timeZone = timeZone
-        )
-        val todayAdhan = todaySchedule.adhanTimesMillis.getValue(config.prayer)
-        val todayTrigger = todayAdhan + offsetMillis
-        if (todayTrigger > nowMillis + 5_000L) {
-            return todayTrigger
+        for (dayOffset in -1..2) {
+            val dayCal = Calendar.getInstance(timeZone).apply {
+                timeInMillis = nowMillis
+                add(Calendar.DAY_OF_YEAR, dayOffset)
+            }
+            val schedule = calculateForDate(
+                date = dayCal.time,
+                latitude = latitude,
+                longitude = longitude,
+                methodOption = methodOption,
+                useHanafiAsr = useHanafiAsr,
+                manualAdjustments = manualAdjustments,
+                timeZone = timeZone
+            )
+            val trigger = schedule.adhanTimesMillis.getValue(config.prayer) + offsetMillis
+            if (trigger > minAfterMillis) {
+                return trigger
+            }
         }
 
-        val tomorrowCal = Calendar.getInstance(timeZone).apply {
+        val fallbackCal = Calendar.getInstance(timeZone).apply {
             timeInMillis = nowMillis
-            add(Calendar.DAY_OF_YEAR, 1)
+            add(Calendar.DAY_OF_YEAR, 2)
         }
-        val tomorrowSchedule = calculateForDate(
-            date = tomorrowCal.time,
+        return calculateForDate(
+            date = fallbackCal.time,
             latitude = latitude,
             longitude = longitude,
             methodOption = methodOption,
             useHanafiAsr = useHanafiAsr,
             manualAdjustments = manualAdjustments,
             timeZone = timeZone
-        )
-        return tomorrowSchedule.adhanTimesMillis.getValue(config.prayer) + offsetMillis
+        ).adhanTimesMillis.getValue(config.prayer) + offsetMillis
     }
 
     fun computeNextCustomAlarmMillis(
@@ -100,32 +108,41 @@ object PrayerTimeCalculator {
         minute: Int,
         nowMillis: Long,
         repeatDays: Set<Int> = emptySet(),
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = TimeZone.getDefault(),
+        minAfterMillis: Long = nowMillis + 5_000L
     ): Long {
-        val base = Calendar.getInstance(timeZone).apply {
-            timeInMillis = nowMillis
-            set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
-            set(Calendar.MINUTE, minute.coerceIn(0, 59))
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        if (repeatDays.isEmpty()) {
-            if (base.timeInMillis <= nowMillis + 5_000L) {
-                base.add(Calendar.DAY_OF_YEAR, 1)
+        val clampedHour = hour.coerceIn(0, 23)
+        val clampedMinute = minute.coerceIn(0, 59)
+        val validDays = repeatDays.filter { it in Calendar.SUNDAY..Calendar.SATURDAY }.toSet()
+
+        fun buildCandidateForOffset(dayOffset: Int): Calendar {
+            return Calendar.getInstance(timeZone).apply {
+                timeInMillis = nowMillis
+                add(Calendar.DAY_OF_YEAR, dayOffset)
+                set(Calendar.HOUR_OF_DAY, clampedHour)
+                set(Calendar.MINUTE, clampedMinute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
             }
-            return base.timeInMillis
         }
 
-        for (dayOffset in 0..7) {
-            val candidate = (base.clone() as Calendar).apply {
-                add(Calendar.DAY_OF_YEAR, dayOffset)
+        if (validDays.isEmpty()) {
+            for (dayOffset in 0..2) {
+                val candidate = buildCandidateForOffset(dayOffset)
+                if (candidate.timeInMillis > minAfterMillis) {
+                    return candidate.timeInMillis
+                }
             }
+            return buildCandidateForOffset(1).timeInMillis
+        }
+
+        for (dayOffset in 0..8) {
+            val candidate = buildCandidateForOffset(dayOffset)
             val dayOfWeek = candidate.get(Calendar.DAY_OF_WEEK)
-            if (dayOfWeek in repeatDays && candidate.timeInMillis > nowMillis + 5_000L) {
+            if (dayOfWeek in validDays && candidate.timeInMillis > minAfterMillis) {
                 return candidate.timeInMillis
             }
         }
-        base.add(Calendar.DAY_OF_YEAR, 1)
-        return base.timeInMillis
+        return buildCandidateForOffset(1).timeInMillis
     }
 }

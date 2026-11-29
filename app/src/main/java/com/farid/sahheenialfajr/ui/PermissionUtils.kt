@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.farid.sahheenialfajr.alarm.AlarmForegroundService
 import com.farid.sahheenialfajr.alarm.AlarmScheduler
 import com.farid.sahheenialfajr.location.LocationHelper
 
@@ -21,7 +22,16 @@ object PermissionUtils {
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) return false
         }
-        return NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            val channel = nm?.getNotificationChannel(AlarmForegroundService.CHANNEL_ID)
+            if (channel != null && channel.importance < NotificationManager.IMPORTANCE_HIGH) {
+                return false
+            }
+        }
+        return true
     }
 
     fun isExactAlarmGranted(context: Context): Boolean =

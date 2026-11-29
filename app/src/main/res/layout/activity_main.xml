@@ -6,6 +6,7 @@
     android:background="@color/surface_background">
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/mainScrollView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
@@ -19,7 +20,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Hero Card: App identity, city, next alarm, quick actions -->
+            <!-- Hero Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -48,7 +49,7 @@
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
                             android:src="@drawable/ic_prayer_fajr"
-                            app:tint="@color/brand_secondary" />
+                            app:tint="@color/brand_on_primary" />
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -68,7 +69,7 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:alpha="0.88"
+                                android:alpha="0.90"
                                 android:text="@string/app_subtitle"
                                 android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                                 android:textColor="@color/brand_on_primary" />
@@ -80,7 +81,6 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:accessibilityLiveRegion="polite"
                         android:text="@string/location_not_set"
                         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                         android:textColor="@color/brand_on_primary" />
@@ -112,7 +112,6 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:accessibilityLiveRegion="polite"
                                 android:text="@string/next_alarm_none"
                                 android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                                 android:textColor="@color/brand_on_primary_container"
@@ -120,13 +119,13 @@
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Primary Action: Test Alarm -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnTestAlarm"
                         android:layout_width="match_parent"
-                        android:layout_height="54dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:backgroundTint="@color/brand_secondary"
+                        android:minHeight="54dp"
                         android:text="@string/btn_test_alarm"
                         android:textColor="@color/brand_on_secondary"
                         android:textStyle="bold"
@@ -134,7 +133,6 @@
                         app:icon="@drawable/ic_alarm"
                         app:iconTint="@color/brand_on_secondary" />
 
-                    <!-- Secondary Actions Row -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -145,9 +143,13 @@
                             android:id="@+id/btnUpdateLocation"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
+                            android:layout_height="wrap_content"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
+                            android:maxLines="2"
+                            android:minHeight="48dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
                             android:text="@string/btn_update_location"
                             android:textColor="@color/brand_on_primary"
                             app:cornerRadius="14dp"
@@ -157,9 +159,13 @@
                             android:id="@+id/btnPermissions"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
+                            android:layout_height="wrap_content"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
+                            android:maxLines="2"
+                            android:minHeight="48dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
                             android:text="@string/btn_permissions"
                             android:textColor="@color/brand_on_primary"
                             app:cornerRadius="14dp"
@@ -169,8 +175,12 @@
                             android:id="@+id/btnSettings"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:maxLines="2"
+                            android:minHeight="48dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
                             android:text="@string/btn_settings"
                             android:textColor="@color/brand_on_primary"
                             app:cornerRadius="14dp"
@@ -252,8 +262,9 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAddCustomAlarm"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
+                android:minHeight="52dp"
                 android:text="@string/btn_add_custom_alarm"
                 android:textStyle="bold"
                 app:cornerRadius="16dp"

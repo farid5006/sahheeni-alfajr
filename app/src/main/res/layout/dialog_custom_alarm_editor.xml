@@ -27,8 +27,9 @@
             android:id="@+id/btnEditorPickTime"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:minHeight="48dp"
             android:text="@string/btn_pick_time"
             app:cornerRadius="14dp" />
 
@@ -42,9 +43,10 @@
                 android:id="@+id/etEditorLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:imeOptions="actionDone"
                 android:inputType="textCapSentences"
                 android:maxLength="40"
-                android:singleLine="true" />
+                android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -75,14 +77,16 @@
             <RadioButton
                 android:id="@+id/rbRepeatOnce"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/repeat_once_only"
                 android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
             <RadioButton
                 android:id="@+id/rbRepeatDays"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/repeat_specific_days"
                 android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
         </RadioGroup>
@@ -98,43 +102,50 @@
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/cbDaySat"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/day_saturday" />
 
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/cbDaySun"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/day_sunday" />
 
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/cbDayMon"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/day_monday" />
 
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/cbDayTue"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/day_tuesday" />
 
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/cbDayWed"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/day_wednesday" />
 
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/cbDayThu"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/day_thursday" />
 
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/cbDayFri"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/day_friday" />
         </LinearLayout>
 

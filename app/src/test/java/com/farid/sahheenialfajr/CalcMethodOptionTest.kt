@@ -19,4 +19,12 @@ class CalcMethodOptionTest {
         assertEquals(CalcMethodOption.MUSLIM_WORLD_LEAGUE, CalcMethodOption.fromCountryCode("XX"))
         assertEquals(CalcMethodOption.MUSLIM_WORLD_LEAGUE, CalcMethodOption.fromCountryCode(null))
     }
+
+    @Test
+    fun `turkey buildParameters uses diyanet angles and localized names`() {
+        val params = CalcMethodOption.TURKEY.buildParameters()
+        assertEquals(18.0, params.fajrAngle, 0.01)
+        assertEquals(17.0, params.ishaAngle, 0.01)
+        assertEquals("Turkey (Diyanet)", CalcMethodOption.TURKEY.displayName(isArabic = false))
+    }
 }
