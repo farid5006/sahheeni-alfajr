@@ -36,7 +36,11 @@ object PrayerTimeCalculator {
         val coords = Coordinates(latitude, longitude)
         val params = methodOption.buildParameters().apply {
             madhab = if (useHanafiAsr) Madhab.HANAFI else Madhab.SHAFI
-            highLatitudeRule = HighLatitudeRule.recommended(coords)
+            highLatitudeRule = if (kotlin.math.abs(latitude) > 48.0) {
+                HighLatitudeRule.SEVENTH_OF_THE_NIGHT
+            } else {
+                HighLatitudeRule.MIDDLE_OF_THE_NIGHT
+            }
             adjustments.fajr = manualAdjustments[PrayerType.FAJR] ?: 0
             adjustments.dhuhr = manualAdjustments[PrayerType.DHUHR] ?: 0
             adjustments.asr = manualAdjustments[PrayerType.ASR] ?: 0
