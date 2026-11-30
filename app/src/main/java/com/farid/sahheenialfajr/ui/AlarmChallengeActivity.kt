@@ -364,15 +364,15 @@ class AlarmChallengeActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        volumeControlStream = AudioManager.STREAM_ALARM
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
             event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
         ) {
-            val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-            if (am?.isTouchExplorationEnabled == true) {
-                // Allow TalkBack/Jieshuo volume-key shortcuts while service intercepts STREAM_ALARM
-                return super.dispatchKeyEvent(event)
-            }
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 AlarmForegroundService.sendCommand(this, AlarmForegroundService.ACTION_DUCK_AUDIO)
             }

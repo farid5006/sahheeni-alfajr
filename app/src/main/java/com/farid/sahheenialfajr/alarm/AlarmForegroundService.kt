@@ -68,8 +68,10 @@ class AlarmForegroundService : Service() {
             if (!isServiceActive || isPausedForDecision || isDucked) return
 
             val streamType = intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1)
-            if (streamType == AudioManager.STREAM_ALARM) {
-                restoreSystemAlarmVolume()
+            if (isDuckTriggerStream(streamType)) {
+                if (streamType == AudioManager.STREAM_ALARM) {
+                    restoreSystemAlarmVolume()
+                }
                 duckAudioTemporarily(broadcastUiNotice = true)
             }
         }
@@ -211,6 +213,7 @@ class AlarmForegroundService : Service() {
         }
 
         if (!volumeReceiverRegistered) {
+            ignoreVolumeChangesUntilMs = SystemClock.elapsedRealtime() + 600L
             val filter = IntentFilter(ACTION_SYSTEM_VOLUME_CHANGED)
             try {
                 ContextCompat.registerReceiver(
@@ -529,6 +532,13 @@ class AlarmForegroundService : Service() {
         const val ACTION_PAUSE_FOR_DECISION = "com.farid.sahheenialfajr.action.PAUSE_DECISION"
         const val ACTION_STOP = "com.farid.sahheenialfajr.action.STOP"
         const val ACTION_DUCK_TRIGGERED = "com.farid.sahheenialfajr.action.DUCK_TRIGGERED"
+
+        internal fun isDuckTriggerStream(streamType: Int): Boolean {
+            return streamType == AudioManager.STREAM_ALARM ||
+                streamType == AudioManager.STREAM_MUSIC ||
+                streamType == AudioManager.STREAM_ACCESSIBILITY ||
+                streamType == AudioManager.STREAM_RING
+        }
 
         fun sendCommand(context: Context, action: String) {
             val intent = Intent(context, AlarmForegroundService::class.java).apply {
