@@ -129,12 +129,6 @@ class AlarmForegroundService : Service() {
 
     private fun startAlarmPlayback() {
         createChannelIfNeeded()
-        acquireWakeLock()
-        captureInitialAlarmVolumeAndListen()
-        requestAlarmAudioFocus()
-
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        nm?.cancel(NOTIFICATION_ID)
 
         val challengeIntent = Intent(this, AlarmChallengeActivity::class.java).apply {
             addFlags(
@@ -148,23 +142,13 @@ class AlarmForegroundService : Service() {
             putExtra(AlarmScheduler.EXTRA_ALARM_INSTANCE_ID, currentInstanceId)
         }
 
-        val optionsBundle: Bundle? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ActivityOptions.makeBasic()
-                .setPendingIntentBackgroundActivityStartMode(
-                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                )
-                .toBundle()
-        } else {
-            null
-        }
+        val fullScreenPendingIntent = buildFullScreenPendingIntent(challengeIntent)
 
-        val fullScreenPendingIntent = PendingIntent.getActivity(
-            this,
-            501,
-            challengeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            optionsBundle
-        )
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        try {
+            nm?.cancel(NOTIFICATION_ID)
+        } catch (_: Exception) {
+        }
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm)
@@ -187,32 +171,57 @@ class AlarmForegroundService : Service() {
         }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgType)
 
+        acquireWakeLock()
+        captureInitialAlarmVolumeAndListen()
+        requestAlarmAudioFocus()
         startMediaPlayer()
         startVibration()
 
         try {
-            startActivity(challengeIntent, optionsBundle)
+            startActivity(challengeIntent)
         } catch (_: Exception) {
             // Full-screen intent handles locked launches on modern Android
         }
+    }
+
+    private fun buildFullScreenPendingIntent(challengeIntent: Intent): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                val optionsBundle: Bundle = ActivityOptions.makeBasic()
+                    .setPendingIntentCreatorBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                    .toBundle()
+                return PendingIntent.getActivity(this, 501, challengeIntent, flags, optionsBundle)
+            } catch (_: Exception) {
+            }
+        }
+        return PendingIntent.getActivity(this, 501, challengeIntent, flags)
     }
 
     private fun captureInitialAlarmVolumeAndListen() {
         val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         audioManager = am
         if (initialAlarmVolume < 0) {
-            initialAlarmVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            try {
+                initialAlarmVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            } catch (_: Exception) {
+            }
         }
 
         if (!volumeReceiverRegistered) {
             val filter = IntentFilter(ACTION_SYSTEM_VOLUME_CHANGED)
-            ContextCompat.registerReceiver(
-                this,
-                volumeChangeReceiver,
-                filter,
-                ContextCompat.RECEIVER_EXPORTED
-            )
-            volumeReceiverRegistered = true
+            try {
+                ContextCompat.registerReceiver(
+                    this,
+                    volumeChangeReceiver,
+                    filter,
+                    ContextCompat.RECEIVER_EXPORTED
+                )
+                volumeReceiverRegistered = true
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -301,8 +310,11 @@ class AlarmForegroundService : Service() {
                     return@setOnPreparedListener
                 }
                 val vol = if (isDucked) 0.05f else 1.0f
-                mp.setVolume(vol, vol)
-                mp.start()
+                try {
+                    mp.setVolume(vol, vol)
+                    mp.start()
+                } catch (_: Exception) {
+                }
             }
             player.setOnErrorListener { mp, _, _ ->
                 try {
@@ -340,18 +352,21 @@ class AlarmForegroundService : Service() {
         vibrator = vib
         val pattern = longArrayOf(0, 700, 500, 700, 900)
         val effect = VibrationEffect.createWaveform(pattern, 0)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val attrs = android.os.VibrationAttributes.createForUsage(
-                android.os.VibrationAttributes.USAGE_ALARM
-            )
-            vib.vibrate(effect, attrs)
-        } else {
-            @Suppress("DEPRECATION")
-            val audioAttrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .build()
-            @Suppress("DEPRECATION")
-            vib.vibrate(effect, audioAttrs)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attrs = android.os.VibrationAttributes.createForUsage(
+                    android.os.VibrationAttributes.USAGE_ALARM
+                )
+                vib.vibrate(effect, attrs)
+            } else {
+                @Suppress("DEPRECATION")
+                val audioAttrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .build()
+                @Suppress("DEPRECATION")
+                vib.vibrate(effect, audioAttrs)
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -361,7 +376,10 @@ class AlarmForegroundService : Service() {
         val prefs = AppPreferences(this)
         val duckSeconds = prefs.duckDurationSeconds
         handler.removeCallbacks(restoreAudioRunnable)
-        mediaPlayer?.setVolume(0.05f, 0.05f)
+        try {
+            mediaPlayer?.setVolume(0.05f, 0.05f)
+        } catch (_: Exception) {
+        }
         vibrator?.cancel()
         handler.postDelayed(restoreAudioRunnable, duckSeconds * 1_000L)
         if (broadcastUiNotice) {
@@ -381,7 +399,10 @@ class AlarmForegroundService : Service() {
                 } catch (_: Exception) {
                 }
             }
-            it.setVolume(1.0f, 1.0f)
+            try {
+                it.setVolume(1.0f, 1.0f)
+            } catch (_: Exception) {
+            }
         }
         startVibration()
     }
@@ -433,12 +454,15 @@ class AlarmForegroundService : Service() {
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-        wakeLock = pm.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "SahheeniAlFajr::AlarmWakeLock"
-        ).apply {
-            setReferenceCounted(false)
-            acquire(60 * 60 * 1_000L)
+        try {
+            wakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "SahheeniAlFajr::AlarmWakeLock"
+            ).apply {
+                setReferenceCounted(false)
+                acquire(60 * 60 * 1_000L)
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -457,7 +481,10 @@ class AlarmForegroundService : Service() {
     private fun createChannelIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            nm.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+            try {
+                nm.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+            } catch (_: Exception) {
+            }
             if (nm.getNotificationChannel(CHANNEL_ID) != null) return
             val channel = NotificationChannel(
                 CHANNEL_ID,
@@ -467,7 +494,10 @@ class AlarmForegroundService : Service() {
                 description = getString(R.string.alarm_channel_desc)
                 setSound(null, null)
                 enableVibration(false)
-                setBypassDnd(true)
+                try {
+                    setBypassDnd(true)
+                } catch (_: Exception) {
+                }
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             nm.createNotificationChannel(channel)

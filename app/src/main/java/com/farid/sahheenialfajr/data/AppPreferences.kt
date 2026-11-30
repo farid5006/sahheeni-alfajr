@@ -85,6 +85,22 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_VIBRATE_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_VIBRATE_ENABLED, value).apply()
 
+    var lastCrashLog: String?
+        get() = prefs.getString(KEY_LAST_CRASH_LOG, null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            saveCrashLogSync(value)
+        }
+
+    fun saveCrashLogSync(log: String?) {
+        val editor = prefs.edit()
+        if (log.isNullOrBlank()) {
+            editor.remove(KEY_LAST_CRASH_LOG)
+        } else {
+            editor.putString(KEY_LAST_CRASH_LOG, log)
+        }
+        editor.commit()
+    }
+
     fun registerChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
         prefs.registerOnSharedPreferenceChangeListener(listener)
     }
@@ -286,6 +302,7 @@ class AppPreferences(context: Context) {
         private const val KEY_CUSTOM_MINUTE = "custom_alarm_minute"
         private const val KEY_CUSTOM_LABEL = "custom_alarm_label"
         private const val KEY_CUSTOM_REQUIRE_MATH = "custom_alarm_require_math"
+        private const val KEY_LAST_CRASH_LOG = "last_crash_log"
 
         private const val KEY_DE_MIGRATED = "de_storage_migrated"
 

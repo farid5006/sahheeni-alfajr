@@ -149,6 +149,11 @@
     <string name="btn_pick_ringtone">Choose ringtone from device</string>
     <string name="btn_reset_ringtone">Reset to default ringtone</string>
     <string name="switch_vibration">Vibrate with alarm</string>
+    <string name="settings_section_diagnostics">Error Diagnostics</string>
+    <string name="diagnostics_crash_found">An unexpected technical error log was captured recently. You can copy and share it for troubleshooting.</string>
+    <string name="btn_copy_crash_log">Copy error log</string>
+    <string name="btn_clear_crash_log">Clear error log</string>
+    <string name="crash_log_copied_toast">Error log copied to clipboard.</string>
 
     <!-- Permissions Screen -->
     <string name="permissions_title">Device Permissions Check</string>

@@ -1,10 +1,14 @@
 package com.farid.sahheenialfajr.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +19,7 @@ import androidx.core.content.IntentCompat
 import androidx.core.os.LocaleListCompat
 import com.farid.sahheenialfajr.R
 import com.farid.sahheenialfajr.alarm.AlarmScheduler
+import com.farid.sahheenialfajr.data.AppCrashLogger
 import com.farid.sahheenialfajr.data.AppPreferences
 import com.farid.sahheenialfajr.data.LocaleHelper
 import com.farid.sahheenialfajr.databinding.ActivitySettingsBinding
@@ -142,6 +147,18 @@ class SettingsActivity : AppCompatActivity() {
         binding.switchVibration.setOnCheckedChangeListener { _, isChecked ->
             prefs.vibrateEnabled = isChecked
         }
+
+        binding.btnCopyCrashLog.setOnClickListener {
+            val log = AppCrashLogger.getLastCrashLog(this) ?: return@setOnClickListener
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("Sahheeni Crash Log", log))
+            Toast.makeText(this, R.string.crash_log_copied_toast, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnClearCrashLog.setOnClickListener {
+            AppCrashLogger.clearLastCrashLog(this)
+            renderValues()
+        }
     }
 
     private fun fetchGpsLocation() {
@@ -217,6 +234,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.switchVibration.setOnCheckedChangeListener { _, isChecked ->
             prefs.vibrateEnabled = isChecked
         }
+
+        val crashLog = AppCrashLogger.getLastCrashLog(this)
+        binding.cardDiagnostics.visibility = if (crashLog.isNullOrBlank()) View.GONE else View.VISIBLE
     }
 
     private fun showLanguageDialog() {

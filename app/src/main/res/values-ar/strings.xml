@@ -156,6 +156,11 @@
     <string name="btn_pick_ringtone">اختيار نغمة من الجهاز</string>
     <string name="btn_reset_ringtone">إعادة النغمة الافتراضية</string>
     <string name="switch_vibration">تفعيل الاهتزاز مع الرنين</string>
+    <string name="settings_section_diagnostics">سجل تشخيص الأخطاء</string>
+    <string name="diagnostics_crash_found">تم التقاط سجل خطأ تقني غير متوقع مؤخراً. يمكنك نسخه وإرساله للمساعدة في حله.</string>
+    <string name="btn_copy_crash_log">نسخ سجل الخطأ</string>
+    <string name="btn_clear_crash_log">مسح سجل الخطأ</string>
+    <string name="crash_log_copied_toast">تم نسخ سجل الخطأ إلى الحافظة.</string>
 
     <!-- Permissions Screen -->
     <string name="permissions_title">فحص أذونات الهاتف</string>

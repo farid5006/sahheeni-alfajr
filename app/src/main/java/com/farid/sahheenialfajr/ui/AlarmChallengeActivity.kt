@@ -83,12 +83,15 @@ class AlarmChallengeActivity : AppCompatActivity() {
             applyAlarmIntent(intent)
         }
 
-        ContextCompat.registerReceiver(
-            this,
-            duckTriggeredReceiver,
-            IntentFilter(AlarmForegroundService.ACTION_DUCK_TRIGGERED),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                duckTriggeredReceiver,
+                IntentFilter(AlarmForegroundService.ACTION_DUCK_TRIGGERED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        } catch (_: Exception) {
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

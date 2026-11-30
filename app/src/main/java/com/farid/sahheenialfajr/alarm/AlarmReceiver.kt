@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.farid.sahheenialfajr.R
+import com.farid.sahheenialfajr.data.AppCrashLogger
 import com.farid.sahheenialfajr.data.AppPreferences
 import com.farid.sahheenialfajr.model.PrayerType
 
@@ -34,7 +35,11 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(AlarmScheduler.EXTRA_REQUIRE_MATH, requireMath)
             putExtra(AlarmScheduler.EXTRA_ALARM_INSTANCE_ID, instanceId)
         }
-        ContextCompat.startForegroundService(context, serviceIntent)
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } catch (e: Exception) {
+            AppCrashLogger.recordNonFatal(context, "AlarmReceiver.startForegroundService", e)
+        }
 
         if (!isTest && !isSnooze) {
             val minAfter = maxOf(System.currentTimeMillis() + 5_000L, firedTriggerMillis + 60_000L)
